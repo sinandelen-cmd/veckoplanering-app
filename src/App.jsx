@@ -1216,6 +1216,28 @@ function ScaledWeek({ children }) {
   </div>
 }
 
+
+// Grundplanering i samma layout som klassvyn: två veckor bredvid varandra, eller en vecka i taget med "Visa alla veckor".
+// Alla lektioner i veckan visas. Redigering av lektionerna går via LessonDetails. Kapitel, rubrik och övrigt redigeras i "Öppna hela veckan".
+function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen }) {
+  const currentStart = mondayOf(new Date())
+  return <div className={'class-real-two-weeks-grid'+(showAll?' class-real-stack':'')} style={{'--class-week-columns':showAll?1:2}}>
+    {items.map(({ week, index }) => {
+      const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
+      return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
+        <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
+        <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+          <button type="button" className="secondary" onClick={() => onOpen(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
+          <ScaledWeek><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
+            <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
+            <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
+          </article></ScaledWeek>
+        </div>
+      </div>
+    })}
+  </div>
+}
+
 function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, busy, saveStatus }) {
   const [expanded, setExpanded] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -3367,7 +3389,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         </details>
 </details>}
       <div className={`teacher-months ${focusedTeacherWeek ? "teacher-months-focused" : ""} ${focusedTeacherWeek && teacherWeekOverview ? "teacher-months-overview-hidden" : ""} ${showPastTeacherWeeks && !focusedTeacherWeek ? "teacher-months-all-weeks" : ""} `}>
-        {Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
+        {!focusedTeacherWeek ? <GrundWeekGrid items={[...(showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)].sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || ''))} showAll={showPastTeacherWeeks} plan={plan} entryType={plan.entryType || 'lektion'} onUpdateWeek={updateWeek} onOpen={weekKey => setFocusedTeacherWeek(weekKey)} /> : Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
           // I tvåveckorsvyn ligger de två veckorna i en och samma grid, även om de tillhör olika kapitel.
           // Annars hamnar den andra veckan under den första i stället för bredvid den.
           const chapterName = weekChapterName(item.week)
