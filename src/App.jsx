@@ -1220,6 +1220,8 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
   const [expanded, setExpanded] = useState(null)
   const [saving, setSaving] = useState(false)
   const [visibleWeekCount, setVisibleWeekCount] = useState(2)
+  // Visa alla veckor: alla veckor med lektioner för klassen, en vecka i taget, som man scrollar igenom.
+  const [showAllClassWeeks, setShowAllClassWeeks] = useState(false)
   const [expandedFullWeek, setExpandedFullWeek] = useState(null)
   const [classWeekOffset, setClassWeekOffset] = useState(0)
   const classHistory = useRef({ past: [], future: [] })
@@ -1260,7 +1262,8 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
   const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   const currentStart = [monday.getFullYear(), String(monday.getMonth()+1).padStart(2,'0'), String(monday.getDate()).padStart(2,'0')].join('-')
-  const weekStarts = Array.from({length:visibleWeekCount},(_,i)=>{
+  const allClassWeekStarts = [...new Set(scheduled.map(item => item.weekStart))].sort()
+  const weekStarts = showAllClassWeeks ? allClassWeekStarts : Array.from({length:visibleWeekCount},(_,i)=>{
     const date=new Date(monday)
     date.setDate(date.getDate()+7*(i-(visibleWeekCount===1?0:1)+classWeekOffset))
     return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
@@ -1275,8 +1278,8 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
   })
   if (!group) return null
   return <section className="class-real-two-weeks" aria-label={className+' – '+visibleWeekCount+' veckor'}>
-    <div className="class-real-two-weeks-header"><div className="class-week-count-controls" role="group" aria-label="Antal veckor att visa">{[2].map(n=><button key={n} type="button" className={visibleWeekCount===n?"active":""} aria-pressed={visibleWeekCount===n} onClick={()=>setVisibleWeekCount(n)}>{n} {n===1?"vecka":"veckor"}</button>)}</div></div>
-    <div className="class-real-two-weeks-grid" style={{"--class-week-columns":visibleWeekCount}}>{weeks.map((week,_i)=><div className="class-real-week-column" key={week.weekStart}>
+    <div className="class-real-two-weeks-header"><div className="class-week-count-controls" role="group" aria-label="Antal veckor att visa">{[2].map(n=><button key={n} type="button" className={!showAllClassWeeks&&visibleWeekCount===n?"active":""} aria-pressed={!showAllClassWeeks&&visibleWeekCount===n} onClick={()=>{setShowAllClassWeeks(false);setVisibleWeekCount(n)}}>{n} {n===1?"vecka":"veckor"}</button>)}<button type="button" className={showAllClassWeeks?"active":""} aria-pressed={showAllClassWeeks} onClick={()=>setShowAllClassWeeks(v=>!v)}>{showAllClassWeeks?'Visa två veckor':'Visa alla veckor'}</button></div></div>
+    <div className={"class-real-two-weeks-grid"+(showAllClassWeeks?" class-real-stack":"")} style={{"--class-week-columns":showAllClassWeeks?1:visibleWeekCount}}>{weeks.map((week,_i)=><div className="class-real-week-column" key={week.weekStart}>
       <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
         <button type="button" className="secondary" onClick={()=>setExpandedFullWeek(week.weekStart)} aria-label={`Öppna hela vecka ${calendarWeekNumber(week.weekStart)}`}>Öppna hela veckan</button>

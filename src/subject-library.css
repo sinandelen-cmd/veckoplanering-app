@@ -116,3 +116,23 @@
   .library-course-row:hover { border-color: #b9d2e4; }
   .library-course-actions { justify-content: flex-end; }
 }
+
+/* Visa alla veckor i klassvyn: en vecka i taget i en kolumn, som man scrollar igenom. Högre specificitet än de äldre regler för två kolumner. */
+#lararvy .class-real-two-weeks-grid.class-real-stack {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-flow:row!important;
+  grid-auto-columns:auto!important;
+  max-width:980px;
+  margin:0 auto;
+  gap:18px!important;
+}
+#lararvy .class-real-two-weeks-grid.class-real-stack > .class-real-week-column {
+  width:100%!important;
+  min-width:0!important;
+}
+#lararvy .class-real-two-weeks-grid.class-real-stack .calendar-real-week-thumbnail,
+#lararvy .class-real-two-weeks-grid.class-real-stack .calendar-real-week-frame {
+  width:100%!important;
+  max-width:none!important;
+}
