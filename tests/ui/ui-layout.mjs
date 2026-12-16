@@ -19,7 +19,11 @@ const server = await createServer(config)
 await server.listen()
 const base = 'http://localhost:5220'
 
-const FIXED = new Date('2026-11-11T10:00:00') // vecka 46: då visas vecka 46 och 47 bredvid varandra
+// Utgår från dagens datum: tvåveckorsläget visar veckan för idag och nästa vecka, så testet gäller även senare.
+const FIXED = new Date(); FIXED.setHours(10, 0, 0, 0)
+// ISO-veckonummer för ett datum (samma som appens veckonummer).
+const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7) }
+const WEEK_NOW = String(isoWeek(FIXED)), WEEK_NEXT = String(isoWeek(new Date(FIXED.getTime() + 7 * 86400000)))
 const monday = new Date(FIXED); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
 const iso = d => d.toISOString().slice(0, 10)
 const REAL = {
@@ -83,9 +87,9 @@ const measureLessons = page => page.evaluate(() => {
 for (const [w, h] of [[1024, 768], [1366, 900], [1920, 1000]]) {
   const t = await openTeacher(w, h)
   await scrollThroughPlan(t.page)
-  await check(`${w} px: vecka 46 och 47 visas bredvid varandra i tvåveckorsläget`, async () => {
-    const cards = await t.page.$$eval('.week-card.teacher-collapsible-week', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { wk: e.closest('[data-week]')?.getAttribute('data-week'), x: r.left, y: r.top, w: r.width } }))
-    assert.deepEqual(cards.map(c => c.wk), ['46', '47'], 'veckor: ' + cards.map(c => c.wk).join(','))
+  await check(`${w} px: två veckor visas bredvid varandra i tvåveckorsläget`, async () => {
+    const cards = await t.page.$$eval('.class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { wk: e.getAttribute('data-week'), x: r.left, y: r.top, w: r.width } }))
+    assert.deepEqual(cards.map(c => c.wk), [WEEK_NOW, WEEK_NEXT], 'veckor: ' + cards.map(c => c.wk).join(','))
     assert.ok(cards[1].x >= cards[0].x + cards[0].w - 2 && Math.abs(cards[0].y - cards[1].y) < 3, 'korten ligger inte bredvid varandra')
   })
   await check(`${w} px: hela momenttexten syns i lärarvyn (ingen klippt text eller intern rullning)`, async () => {

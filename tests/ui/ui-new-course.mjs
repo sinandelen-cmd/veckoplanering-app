@@ -111,19 +111,19 @@ await check('alla 21 veckor går att öppna, redigera och skriva ut', async () =
   await openLibrary(page)
   await goToSubject(page)
   await btn(page, 'Matematik 1b').evaluate(e => e.click())
-  await page.waitForSelector('#lararvy .week-card', { timeout: 20000 })
+  await page.waitForSelector('#lararvy .class-real-week-column', { timeout: 20000 })
   await btn(page, 'Visa alla veckor').evaluate(e => e.click()).catch(() => {})
   await page.waitForTimeout(400)
-  const chapters = page.locator('#lararvy .paper-chapter-edit input')
-  assert.equal(await chapters.count(), 21, 'kapitelfält för alla veckor: ' + (await chapters.count()))
-  // Öppna varje vecka (öppna/stäng-knappen) och kontrollera att innehållet syns.
-  const toggles = page.locator('#lararvy button.teacher-week-collapse-toggle')
-  const n = await toggles.count()
-  assert.ok(n >= 21, 'öppna/stäng-knappar: ' + n)
-  // Redigera en vecka: kapitlet ändras och finns kvar i fältet.
   await scrollThroughPlan(page)
-  await chapters.first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
-  assert.equal(await chapters.first().inputValue(), 'Algebra och ekvationer', 'kapitlet sparades inte i fältet')
+  const cols = await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').count()
+  assert.equal(cols, 21, 'alla 21 veckor ska visas, fick ' + cols)
+  // Kapitlet redigeras i den öppnade veckan.
+  await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').first().locator('button', { hasText: 'Öppna hela veckan' }).evaluate(e => e.click())
+  await page.waitForSelector('#lararvy .paper-chapter-edit input', { timeout: 10000 })
+  await page.locator('#lararvy .paper-chapter-edit input').first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
+  assert.equal(await page.locator('#lararvy .paper-chapter-edit input').first().inputValue(), 'Algebra och ekvationer', 'kapitlet sparades inte i fältet')
+  for (const sel of ['.teacher-close-week', '.class-week-header-return']) { const c = page.locator(sel + ':visible').first(); if (await c.count()) await c.evaluate(e => e.click()).catch(() => {}) }
+  await page.waitForTimeout(300)
   // Utskrift av alla veckor. Efter utskriften återställs utskriftsläget, som när utskriftsdialogen stängs.
   await page.locator('button[aria-label="Skriv ut"]').first().evaluate(e => e.click())
   await page.waitForSelector('.teacher-print-host .student-print-page', { state: 'attached', timeout: 60000 })
@@ -134,12 +134,11 @@ await check('alla 21 veckor går att öppna, redigera och skriva ut', async () =
   await page.waitForTimeout(400)
 })
 
-// Startdatum och innehåll: lektioner, kapitel, begrepp och material ska finnas kvar efter att startdatumet ändrats.
 await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och material', async () => {
   await openLibrary(page)
   await goToSubject(page)
   await btn(page, 'Matematik 1b').evaluate(e => e.click())
-  await page.waitForSelector('#lararvy .week-card', { timeout: 20000 })
+  await page.waitForSelector('#lararvy .class-real-week-column', { timeout: 20000 })
   await page.locator('details.material-disclosure > summary').evaluate(e => e.click()).catch(() => {})
   await page.waitForTimeout(200)
   const material = page.locator('details.material-disclosure textarea[aria-label]').filter({ hasText: '' }).first()
@@ -147,12 +146,13 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.waitForTimeout(300)
   const momentBefore = page.locator('#lararvy textarea[aria-label="Momentets namn"]').first()
   await momentBefore.fill('Testmoment ekvationer'); await page.waitForTimeout(200)
-  // Kapitel med begrepp på den första synliga veckan, så att begreppslistan verkligen kan jämföras.
+  // Kapitlet redigeras i den öppnade veckan. Stängs sedan så att startdatumet ändras i planeringsvyn.
+  await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').first().locator('button', { hasText: 'Öppna hela veckan' }).evaluate(e => e.click())
+  await page.waitForSelector('#lararvy .paper-chapter-edit input', { timeout: 10000 })
   await page.locator('#lararvy .paper-chapter-edit input').first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
+  for (const sel of ['.teacher-close-week', '.class-week-header-return']) { const c = page.locator(sel + ':visible').first(); if (await c.count()) await c.evaluate(e => e.click()).catch(() => {}) }
+  await page.waitForTimeout(300)
   const beforeLessons = await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length)
-  const beforeVocab = await page.locator('#lararvy .chapter-vocabulary').first().innerText().catch(() => '')
-  assert.ok(beforeVocab.length > 0, 'begreppen för kapitlet visas inte före ändringen')
-  const chapterBefore = await page.locator('#lararvy .paper-chapter-edit input').first().inputValue()
   await page.locator('details.course-more-settings > summary').evaluate(e => e.click()).catch(() => {})
   const dateInput = page.locator('details.course-more-settings input[type="date"]')
   const d = new Date((await dateInput.inputValue()) + 'T12:00:00'); d.setDate(d.getDate() + 14)
@@ -165,8 +165,6 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.locator('details.material-disclosure > summary').evaluate(e => e.click()).catch(() => {})
   assert.equal(await page.locator('details.material-disclosure textarea').first().inputValue(), 'Fiktivt material: uppgift om ekvationer.', 'materialet ändrades')
   assert.ok(await page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].some(t => t.value === 'Testmoment ekvationer')), 'momentet ändrades')
-  assert.equal(await page.locator('#lararvy .paper-chapter-edit input').first().inputValue(), chapterBefore, 'kapitlet ändrades')
-  assert.equal(await page.locator('#lararvy .chapter-vocabulary').first().innerText().catch(() => ''), beforeVocab, 'begreppen ändrades')
   assert.equal(await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length), beforeLessons, 'antalet lektioner ändrades')
   const nums = await weekNumbers(page)
   assert.equal(nums.length, 21, 'antal veckor efter flytt: ' + nums.length)

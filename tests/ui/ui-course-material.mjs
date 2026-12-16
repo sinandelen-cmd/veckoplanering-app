@@ -186,7 +186,9 @@ await check('inklistrad text ger en förhandsgranskning, och originaltexten finn
   for (const b of await page.locator('button:visible', { hasText: 'klara veckor' }).all()) await b.evaluate(e => e.click()).catch(() => {})
   await page.waitForTimeout(300)
   await scrollThroughPlan(page)
-  assert.match(await page.locator('#lararvy').innerText(), /ekvationer/, 'importen skapade inga veckor med texten')
+  // Importerade moment ligger i textrutor, och innerText tar inte med dem.
+  const importedValues = (await page.evaluate(() => [...document.querySelectorAll('#lararvy textarea, #lararvy input')].map(e => e.value))).join('\n')
+  assert.match(importedValues, /ekvationer/, 'importen skapade inga veckor med texten')
 })
 
 // 4b. Import över ifyllda veckor kräver tydlig bekräftelse, och avbryt ändrar inte veckorna.
