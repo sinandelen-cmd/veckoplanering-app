@@ -136,3 +136,34 @@
   width:100%!important;
   max-width:none!important;
 }
+
+/* Veckorna i grundplaneringens och klassens tvåveckors-/alla-veckor-vy: plusknapparna i Sida/Uppgift-kolumnen ligger efter cellerna, inte över varandra. */
+#lararvy .class-real-two-weeks-grid .topic-grid > .topic-column > .topic-corner-add.lesson-bare-icon {
+  position: static !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin-top: 4px !important;
+  align-self: flex-end !important;
+}
+
+/* Veckorna i tvåveckors- och alla-veckor-vyn: knapparna Ta bort moment och Lägg till moment ligger bredvid varandra, inte ovanpå. */
+#lararvy .class-real-two-weeks-grid .topic-name > .moment-inner-actions > .topic-corner-add.lesson-bare-icon {
+  position: static !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+}
+
+/* Knapparna i momentets hörn ligger i en rad, inte på varandra, i tvåveckors- och alla-veckor-vyn. */
+#lararvy .class-real-two-weeks-grid .topic-name > .moment-inner-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+}
+#lararvy .class-real-two-weeks-grid .topic-name > .moment-inner-actions > button {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+}
