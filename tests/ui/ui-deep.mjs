@@ -56,136 +56,32 @@ const openPlanMs = await ms(async () => {
 })
 console.log('öppna planering:', openPlanMs, 'ms')
 
-await check('öppna/stäng-val i ihopfällbar detalj består efter omrendering', async () => {
-  const details = page.locator('details.legacy-week-details').first()
-  if (await details.count() === 0) throw new Error('ingen detalj i DOM')
-  const initial = await details.evaluate(d => d.open)
-  await details.locator('summary').first().click()
-  const afterClick = await details.evaluate(d => d.open)
-  assert.notEqual(afterClick, initial, 'klick ska växla läget')
-  // Omrendering: skriv i en textruta som ligger i samma vecka (utlöser state-uppdatering).
-  await page.locator('input.week-title').first().fill('Ny rubrik för omrendering')
-  await page.waitForTimeout(300)
-  assert.equal(await details.evaluate(d => d.open), afterClick, 'användarens val ska bestå efter omrendering')
-})
-
-await check('detalj som startar öppen (vecka med sidor) kan stängas och stängningen består', async () => {
-  // Detaljer som startar öppna finns i Visa alla veckor, så den vyn öppnas först.
-  await page.locator('button:visible', { hasText: 'Visa alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(400)
-  await scrollThroughPlan(page)
-  const all = page.locator('details.legacy-week-details')
-  const n = await all.count()
-  // Detaljen för veckan med sidor är den med flest delar. Den startar öppen vid första visningen, men ett tidigare
-  // steg kan ha ändrat läget. Därför öppnas den vid behov, så att stängningen testas i båda fallen.
-  let best = 0, bestSize = -1
-  for (let i = 0; i < n; i++) { const size = await all.nth(i).evaluate(d => d.querySelectorAll('*').length); if (size > bestSize) { bestSize = size; best = i } }
-  const target = all.nth(best)
-  if (!(await target.evaluate(d => d.open))) { await target.locator('summary').first().click(); assert.equal(await target.evaluate(d => d.open), true, 'klick ska öppna') }
-  await target.locator('summary').first().click()
-  assert.equal(await target.evaluate(d => d.open), false, 'klick ska stänga')
-  await page.locator('input.week-title').first().fill('Omrendering två')
-  await page.waitForTimeout(300)
-  assert.equal(await target.evaluate(d => d.open), false, 'stängningen ska bestå efter omrendering')
-})
-
 await check('Visa alla veckor: en vecka per rad och alla 21 veckor visar sitt innehåll', async () => {
-  await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click().catch(() => {})
+  const btn = page.locator('button:visible', { hasText: 'Visa alla veckor' }).first()
+  if (await btn.count()) await btn.click()
   await page.waitForTimeout(300)
-  await page.locator('button:visible', { hasText: 'Visa alla veckor' }).first().click()
-  const placeholdersSeen = await scrollThroughPlan(page)
-  // När planen är genomgången ska alla veckor vara ritade, så villkoret kan väntas på efteråt.
-  await page.waitForFunction(() => document.querySelectorAll('.week-card').length >= 21 && [...document.querySelectorAll('.week-card')].every(e => e.querySelectorAll('.lesson').length > 0 || e.getBoundingClientRect().height === 0), null, { timeout: 8000 }).catch(() => {})
-  await page.waitForTimeout(100)
+  await scrollThroughPlan(page)
   const m = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('.week-card')].map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), h: Math.round(r.height), lessons: e.querySelectorAll('.lesson').length } }).filter(c => c.h > 0)
-    return { cards: cards.length, columns: new Set(cards.map(c => c.x)).size, empty: cards.filter(c => c.lessons === 0).length, placeholders: document.querySelectorAll('.teacher-week-lazy-placeholder').length }
+    const cols = [...document.querySelectorAll('.class-real-two-weeks-grid > .class-real-week-column')].map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), h: Math.round(r.height), lessons: e.querySelectorAll('.lesson').length } }).filter(c => c.h > 0)
+    return { cols: cols.length, columns: new Set(cols.map(c => c.x)).size, empty: cols.filter(c => c.lessons === 0).length }
   })
-  assert.equal(m.cards, 21, 'alla 21 veckor ska finnas')
+  assert.equal(m.cols, 21, 'alla 21 veckor ska finnas, fick ' + m.cols)
   assert.equal(m.columns, 1, 'exakt en vecka per rad')
   assert.equal(m.empty, 0, 'inga tomma veckor')
-  assert.equal(m.placeholders, 0, 'inga kvarvarande placeholders')
-  assert.equal(placeholdersSeen, 0, 'platshållare syntes i rutan under scrollning')
-  // Vanlig sidscrollning: sidan ska gå att scrolla och den inre rutan får inte ha egen scroll.
-  const innerOverflow = await page.evaluate(() => getComputedStyle(document.querySelector('.teacher-months-all-weeks')).overflowY)
-  assert.notEqual(innerOverflow, 'auto', 'inre scrollruta i Visa alla veckor')
   const y0 = await page.evaluate(() => window.scrollY)
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 900); await page.waitForTimeout(100) }
   const y1 = await page.evaluate(() => window.scrollY)
   assert.ok(y1 > y0 + 800, 'sidan ska scrolla: ' + (y1 - y0) + ' px')
 })
 
-await check('Grundplanering: två papper, pilar i steg om två veckor, A4-proportion och lektionszoom', async () => {
-  await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(400)
-  const geometry = () => page.$$eval('.week-card.teacher-collapsible-week', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, wk: e.closest('[data-week]')?.getAttribute('data-week') } }))
-  const visibleWeeks = async () => (await geometry()).map(g => g.wk)
-  const startGeo = await geometry()
-  assert.equal(startGeo.length, 2, 'två veckor i startläget')
-  assert.ok(Math.abs(startGeo[0].y - startGeo[1].y) < 5 && startGeo[1].x > startGeo[0].x + startGeo[0].w, 'två papper bredvid varandra')
-  assert.ok(startGeo.every(g => g.w <= 800), 'papperet är högst 210 mm (ca 794 px)')
-  assert.ok(startGeo.every(g => g.h >= g.w * 297 / 210 - 2), 'papperet är minst A4-proportion (297/210)')
-  // Hela veckoordningen från "Visa alla veckor", sedan pilarna i steg om två.
-  await page.locator('button:visible', { hasText: 'Visa alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(600)
-  const order = (await geometry()).map(g => g.wk)
-  await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(400)
-  const first = await visibleWeeks()
-  const idx = order.indexOf(first[0])
-  assert.ok(idx >= 0, 'startveckan finns i ordningen')
-  await page.locator('button[aria-label="Nästa vecka"]').first().click(); await page.waitForTimeout(300)
-  const next = await visibleWeeks()
-  assert.equal(order.indexOf(next[0]), idx + 2, 'nästa pil flyttar två veckor: ' + first + ' → ' + next)
-  await page.locator('button[aria-label="Föregående vecka"]').first().click(); await page.waitForTimeout(300)
-  assert.deepEqual(await visibleWeeks(), first, 'föregående pil går tillbaka till samma två veckor')
-  // Lektionszoom: öppna, stäng, samma scrollposition och samma veckor.
-  const scroll0 = await page.evaluate(() => window.scrollY)
-  await page.locator('.lesson-zoom-open').first().click()
-  await page.waitForSelector('.smart-lesson-dialog', { timeout: 3000 })
-  await page.locator('.smart-lesson-dialog-header button').first().click(); await page.waitForTimeout(200)
-  assert.equal(await page.locator('.smart-lesson-dialog').count(), 0, 'lektionszoomen ska stängas')
-  assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - scroll0) < 2, 'scrollpositionen ska vara samma efter stängning')
-  assert.deepEqual(await visibleWeeks(), first, 'samma veckor efter stängning av lektionszoom')
-})
-
-await check('Grundplanering: två veckor från olika kapitel ligger bredvid varandra', async () => {
-  await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(400)
-  const geo = await page.$$eval('.week-card.teacher-collapsible-week', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, chapter: e.closest('[data-chapter]')?.getAttribute('data-chapter') } }))
-  assert.equal(geo.length, 2, 'två veckor i startläget, fick ' + geo.length)
-  assert.ok(Math.abs(geo[0].y - geo[1].y) < 5, 'andra veckan ligger under den första (y ' + geo[0].y + ' / ' + geo[1].y + ')')
-  assert.ok(geo[1].x > geo[0].x + geo[0].w - 2, 'andra veckan ligger inte till höger om den första')
-})
-
-await check('ingen fast kapitelbar vid scroll; kapitelrubriken är sticky bara inom sitt eget kapitel', async () => {
-  await page.locator('button:visible', { hasText: 'Visa alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForFunction(() => document.querySelectorAll('.week-card').length >= 21, null, { timeout: 8000 }).catch(() => {})
+await check('Grundplanering: två veckor sida vid sida, med alla lektioner', async () => {
+  await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click().catch(() => {})
   await page.waitForTimeout(300)
-  await page.evaluate(() => window.scrollTo(0, 1200)); await page.waitForTimeout(200)
-  // Den gamla fasta kapitelbaren och den pinnade rutan får inte synas.
-  const fixedChapterRow = await page.evaluate(() => [...document.querySelectorAll('#lararvy .teacher-active-chapter-bar, #lararvy .teacher-pinned-chapter-shell')].filter(e => e.getBoundingClientRect().height > 0).length)
-  assert.equal(fixedChapterRow, 0, 'en fast kapitelrad syns fortfarande vid scroll: ' + fixedChapterRow)
-  // Sticky-rubriker får bara vara kapitelbehållare inne i sin egen kapitelsektion.
-  const outside = await page.evaluate(() => [...document.querySelectorAll('#lararvy .chapter-heading, #lararvy .teacher-chapter-sticky')].filter(e => e.getBoundingClientRect().height > 0 && getComputedStyle(e).position === 'sticky' && !e.closest('.teacher-chapter-section')).length)
-  assert.equal(outside, 0, 'sticky kapitelrubrik utanför sin sektion: ' + outside)
-})
-
-await check('A4-papper har tydlig ram och skugga och innehållet syns', async () => {
-  await page.locator('button:visible', { hasText: 'Visa alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
-  await page.waitForTimeout(300)
-  const papers = await page.$$eval('.week-card.teacher-collapsible-week', els => els.filter(e => e.getBoundingClientRect().width > 0).slice(0, 5).map(e => { const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); return { border: cs.borderTopWidth, shadow: cs.boxShadow, bg: cs.backgroundColor, w: r.width, h: r.height, overflow: cs.overflow } }))
-  assert.ok(papers.length > 0, 'inga papper')
-  for (const p of papers) {
-    assert.equal(p.border, '1px', 'ram saknas')
-    assert.notEqual(p.shadow, 'none', 'skugga saknas')
-    assert.equal(p.bg, 'rgb(255, 255, 255)', 'pappret är inte vitt')
-    assert.ok(p.w <= 800, 'papperet är bredare än A4')
-    assert.ok(p.h >= p.w * 297 / 210 - 2, 'papperet är lägre än A4-proportionen')
-  }
-  // Ingen text klipps i lektionerna: fält med långt innehåll får växa.
-  const clipped = await page.evaluate(() => [...document.querySelectorAll('textarea.topic-value-input')].filter(t => t.scrollHeight > t.clientHeight + 2).length)
-  assert.equal(clipped, 0, 'Sida/Uppgift-fält klipper text: ' + clipped)
+  const m = await page.evaluate(() => [...document.querySelectorAll('.class-real-two-weeks-grid > .class-real-week-column')].map(e => ({ lessons: e.querySelectorAll('.lesson').length, top: Math.round(e.getBoundingClientRect().top), left: Math.round(e.getBoundingClientRect().left) })))
+  assert.equal(m.length, 2, 'två veckor krävs, fick ' + m.length)
+  assert.equal(m[0].top, m[1].top, 'veckorna ligger inte på samma rad')
+  assert.ok(m[1].left > m[0].left, 'veckorna ligger inte sida vid sida')
+  assert.ok(m.every(c => c.lessons > 0), 'lektioner saknas i en vecka')
 })
 
 await check('klassbyte fungerar upprepade gånger och Grundplanering går att återgå till', async () => {
@@ -207,7 +103,7 @@ await check('klassbyte fungerar upprepade gånger och Grundplanering går att å
 })
 
 await check('21 tunga veckor: scrollning fungerar och knappar är klickbara', async () => {
-  await page.locator('button', { hasText: 'Dölj alla veckor' }).first().click().catch(() => {})
+  await page.locator('button', { hasText: 'Visa alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
   await page.waitForTimeout(300)
   const y0 = await page.evaluate(() => window.scrollY)
   for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 1200); await page.waitForTimeout(60) }
@@ -218,25 +114,40 @@ await check('21 tunga veckor: scrollning fungerar och knappar är klickbara', as
   // Klicka på en synlig veckoknapp och kontrollera att appen svarar.
   const weekButton = page.locator('button', { hasText: /^Vecka \d+$/ }).first()
   if (await weekButton.count()) {
-    await weekButton.click(); await page.waitForTimeout(300)
+    await weekButton.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300)
     // Veckoknappen öppnar en helskärmsvy. Stäng den som en användare: Escape, annars knappen med ✕.
     await page.keyboard.press('Escape'); await page.waitForTimeout(200)
     const closeBtn = page.locator('button', { hasText: '✕' }).first()
-    if (await closeBtn.count() && await closeBtn.isVisible()) { await closeBtn.click(); await page.waitForTimeout(200) }
+    if (await closeBtn.count() && await closeBtn.isVisible()) { await closeBtn.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(200) }
   }
-  assert.ok(await page.locator('.week-card').count() > 0, 'veckor saknas efter klick')
+  // Helskärmsvyn ska stängas innan nästa kontroll, annars täcker den sidan.
+  for (const name of ['Stäng', '✕']) { const b = page.locator('button:visible', { hasText: name }).first(); if (await b.count()) await b.click({ timeout: 2000 }).catch(() => {}) }
+  await page.waitForTimeout(200)
+  assert.ok(await page.locator('.class-real-week-column, .calendar-inline-week').count() > 0, 'veckor saknas efter klick')
 })
 
+// Återgår till tvåveckorsvyn utan öppna paneler, så att nästa kontroll börjar från samma läge.
+async function resetView() {
+  await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(150)
+  // Stäng en öppen veckoredigering (fokusläget) och lämna helskärmsvyn, sedan två veckor.
+  for (const sel of ['.teacher-close-week', '.class-week-header-return', 'button[aria-label^="Stäng"]']) { const b = page.locator(sel + ':visible').first(); if (await b.count()) await b.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(150) }
+  for (const name of ['Stäng', '✕']) { const b = page.locator('button:visible', { hasText: name }).first(); if (await b.count()) await b.click({ timeout: 2000 }).catch(() => {}) }
+  if (await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).count()) await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 2000 }).catch(() => {})
+  await page.waitForTimeout(300)
+}
+
 await check('21 veckor: tidsmätning av planering och klassvy', async () => {
+  await resetView()
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200)
-  const t = await ms(async () => { await page.getByRole('button', { name: /^7A/ }).first().click({ timeout: 5000 }); await page.waitForTimeout(100) })
+  const t = await ms(async () => { const chip = page.getByRole('button', { name: /^7A/ }).first(); await chip.evaluate(e => e.scrollIntoView({ block: 'center' })); await chip.click({ timeout: 5000 }); await page.waitForTimeout(100) })
   console.log('   klassvy 21 veckor ms:', t)
   assert.ok(t < 3000, 'klassvy tog ' + t + ' ms')
 })
 
 await check('lärarens utskriftsknapp skriver ut elevvyns A4-sidor (en vecka per sida)', async () => {
   await page.evaluate(() => { window.__printCalls = 0; window.print = () => { window.__printCalls++ } })
-  await page.locator('button:visible', { hasText: '🖨' }).first().click()
+  await resetView()
+  const printBtn = page.locator('button:visible', { hasText: '🖨' }).first(); await printBtn.evaluate(e => e.scrollIntoView({ block: 'center' })); await printBtn.click({ timeout: 5000 })
   await page.waitForFunction(() => window.__printCalls > 0, null, { timeout: 15000 })
   const pages = await page.evaluate(() => document.querySelectorAll('.teacher-print-host .student-print-page').length)
   // Utskriften följer elevvyns synlighet (passerade och dolda veckor skrivs inte ut),

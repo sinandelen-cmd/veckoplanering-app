@@ -66,10 +66,13 @@ const measureGrid = page => page.evaluate(() => {
   const r = e => e.getBoundingClientRect()
   const name = r(grid.querySelector(':scope > .topic-name')), pages = r(grid.querySelector('.topic-column.pages')), assign = r(grid.querySelector('.topic-column.assignments'))
   const ta = grid.querySelector(':scope > .topic-name textarea')
-  return { gridW: r(grid).width, nameW: name.width, pagesW: pages.width, assignW: assign.width, pagesY: pages.top, assignY: assign.top, nameY: name.top, taScroll: ta.scrollHeight - ta.clientHeight, taH: ta.clientHeight, taLines: Math.round(ta.clientHeight / parseFloat(getComputedStyle(ta).lineHeight)), taW: ta.clientWidth }
+  return { gridW: grid.offsetWidth, nameW: grid.querySelector(':scope > .topic-name').offsetWidth, pagesW: grid.querySelector('.topic-column.pages').offsetWidth, assignW: grid.querySelector('.topic-column.assignments').offsetWidth, pagesY: pages.top, assignY: assign.top, nameY: name.top, taScroll: ta.scrollHeight - ta.clientHeight, taH: ta.clientHeight, taLines: Math.round(ta.clientHeight / parseFloat(getComputedStyle(ta).lineHeight)), taW: ta.clientWidth }
 })
 
 const p = await openPlan()
+// Grundplaneringen visar två veckor. Visa alla veckor för att nå lektionerna i hela planeringen.
+await p.page.locator('button', { hasText: 'Visa alla veckor' }).first().click().catch(() => {})
+await p.page.waitForTimeout(300)
 await scrollThroughPlan(p.page)
 // Märker ut momentraden med det långa momentet, så att testerna hittar rätt rad och lektion.
 await p.page.evaluate(() => { const g = [...document.querySelectorAll('#lararvy .lesson .topic-grid')].find(g => g.querySelector('.topic-name textarea')?.value.startsWith('Ekvationer med parenteser')); g?.setAttribute('data-test-long', '1') })
@@ -112,7 +115,7 @@ await check('inklistrad flerradig text i momentet växer i höjd', async () => {
 await check('plusknapp för moment lägger till ett nytt moment, och ta-bort-knappen tar bort det', async () => {
   const topics = () => p.page.evaluate(() => document.querySelectorAll('#lararvy .lesson .topic').length)
   const before = await topics()
-  await clickIn(longLesson().locator('[data-test-long] button[aria-label="Lägg till moment"]').first()); await p.page.waitForTimeout(150)
+  await clickIn(longLesson().locator('button[aria-label="Lägg till moment"]').first()); await p.page.waitForTimeout(150)
   assert.equal(await topics(), before + 1, 'moment lades inte till')
   await clickIn(longLesson().locator('.topic').last().locator('button[aria-label="Ta bort moment"]').first()); await p.page.waitForTimeout(150)
   assert.equal(await topics(), before, 'moment togs inte bort')
@@ -130,21 +133,21 @@ await check('Lägg till sida och ta bort rad fungerar i det långa momentet', as
 await check('Lägg till uppgift och ta bort rad fungerar i det långa momentet', async () => {
   const rows = () => p.page.evaluate(() => document.querySelector('[data-test-long] .topic-column.assignments').querySelectorAll('.topic-cell').length)
   const before = await rows()
-  await clickIn(p.page.locator('[data-test-long] button[aria-label="Lägg till uppgift"]').first()); await p.page.waitForTimeout(150)
+  await clickIn(longLesson().locator('button[aria-label="Lägg till uppgift"]').first()); await p.page.waitForTimeout(150)
   assert.equal(await rows(), before + 1, 'uppgift lades inte till')
-  await clickIn(p.page.locator('[data-test-long] button[aria-label="Ta bort uppgift på rad 1"]').first()); await p.page.waitForTimeout(150)
+  await clickIn(longLesson().locator('button[aria-label="Ta bort uppgift på rad 1"]').first()); await p.page.waitForTimeout(150)
   assert.equal(await rows(), before, 'uppgift togs inte bort')
 })
 await check('momentlänk-knappen lägger till en länkrad', async () => {
   const scope = () => p.page.locator('[data-test-long] .topic-links')
   const before = await scope().locator('input').count()
-  await clickIn(p.page.locator('[data-test-long] button[aria-label="Lägg till länk"]').first()); await p.page.waitForTimeout(150)
+  await clickIn(longLesson().locator('button[aria-label="Lägg till länk"]').first()); await p.page.waitForTimeout(150)
   const after = await scope().locator('input').count()
   assert.ok(after > before, 'länkrad lades inte till')
 })
 await check('inga knappar eller textrutor i momentkorten överlappar varandra', async () => {
   const overlaps = await p.page.evaluate(() => {
-    const els = [...document.querySelectorAll('#lararvy .teacher-collapsible-week .topic-grid button, #lararvy .teacher-collapsible-week .topic-grid textarea, #lararvy .teacher-collapsible-week .topic-grid input')].filter(e => e.getBoundingClientRect().width > 0)
+    const els = [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid .topic-grid button, #lararvy .class-real-two-weeks-grid .topic-grid textarea, #lararvy .class-real-two-weeks-grid .topic-grid input')].filter(e => e.getBoundingClientRect().width > 0)
     const rects = els.map(e => e.getBoundingClientRect())
     let n = 0
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
@@ -157,12 +160,12 @@ await check('inga knappar eller textrutor i momentkorten överlappar varandra', 
   assert.ok(overlaps.count > 50, 'för få element mättes: ' + overlaps.count)
   assert.equal(overlaps.n, 0, 'överlappande element: ' + overlaps.n)
 })
-await check('två A4-kort ligger kvar bredvid varandra i tvåveckorsläget', async () => {
+await check('de två veckorna ligger bredvid varandra i tvåveckorsläget', async () => {
   await p.page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 1500 }).catch(() => {})
   await p.page.waitForTimeout(400)
-  const cards = await p.page.$$eval('.week-card.teacher-collapsible-week', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }))
-  assert.equal(cards.length, 2, 'två kort krävs, fick ' + cards.length)
-  assert.ok(Math.abs(cards[0].y - cards[1].y) < 3 && cards[1].x >= cards[0].x + cards[0].w - 2, 'kort ligger inte bredvid varandra')
+  const cards = await p.page.$$eval('#lararvy .class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }))
+  assert.equal(cards.length, 2, 'två veckor krävs, fick ' + cards.length)
+  assert.ok(Math.abs(cards[0].y - cards[1].y) < 3 && cards[1].x >= cards[0].x + cards[0].w - 2, 'veckorna ligger inte bredvid varandra')
 })
 await check('inga sidfel under lektionsfälttesten', async () => {
   assert.deepEqual(p.errors.filter(e => !/favicon|Failed to load resource/.test(e)), [], 'fel i konsolen')
@@ -237,6 +240,11 @@ await check('efter godkänd uppdelning och "Använd import" får momenten egna f
   await imp.page.locator('.import-split button', { hasText: 'Dela upp i 3 moment' }).first().evaluate(e => e.click())
   await imp.page.locator('.import-preview button', { hasText: 'Använd import' }).first().evaluate(e => e.click())
   await imp.page.waitForSelector('#lararvy .lesson', { timeout: 10000 })
+  // Kursen har 21 veckor och importen fyller bara de första. Veckorna renderas lazt, så vi går igenom hela planeringen först.
+  // Klara veckor visas dolda bakom en knapp. Vi öppnar dem så att importerade moment syns.
+  for (const b of await imp.page.locator('button:visible', { hasText: 'klara veckor' }).all()) await b.evaluate(e => e.click()).catch(() => {})
+  await imp.page.waitForTimeout(300)
+  await scrollThroughPlan(imp.page)
   const names = await imp.page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].map(t => t.value))
   for (const title of ['Ekvationens lika-tecken', 'Lösa enkla ekvationer', 'Ekvationer med multiplikation']) assert.ok(names.some(n => n.startsWith(title)), 'moment saknas i redigeraren: ' + title)
   const scrolled = await imp.page.evaluate(() => [...document.querySelectorAll('#lararvy .topic-grid textarea')].filter(t => t.scrollHeight - t.clientHeight > 2).length)

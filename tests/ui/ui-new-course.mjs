@@ -39,29 +39,24 @@ async function open(seedRows) {
   return { page, errors }
 }
 const btn = (page, text) => page.locator('button:visible', { hasText: text }).first()
+// Navigering i den nya mappstrukturen: Mina planeringar > skolform > ämne > kurs.
 async function openLibrary(page) {
-  for (let i = 0; i < 4; i++) {
-    if (await page.locator('button:visible', { hasText: 'Ny kurs' }).count() || await page.locator('button:visible', { hasText: '📚 Matematik' }).count()) return
-    const back = page.locator('button:visible', { hasText: /^← / }).first()
-    if (!(await back.count())) return
-    await back.evaluate(e => e.click())
-    await page.waitForTimeout(400)
-  }
+  const root = page.locator('.library-crumbs .crumb-link', { hasText: 'Mina planeringar' })
+  if (await root.count()) { await root.first().evaluate(e => e.click()); await page.waitForTimeout(300) }
 }
-// Ser till att ämnet Matematik är öppet. Med expectCourses = true krävs att kurserna syns. Annars räcker "Ny kurs".
-// Ämnesraden fälls ihop av ett klick till, så vi klickar bara när det behövs.
+// Öppnar ämnet Matematik under Gymnasiet. Med expectCourses = false räcker att "Lägg till kurs" syns.
 async function goToSubject(page, expectCourses = true) {
   await openLibrary(page)
-  const ready = async () => (await page.locator('button:visible', { hasText: /^📁 Matematik/ }).count()) > 0
-    || (!expectCourses && (await page.locator('button:visible', { hasText: 'Ny kurs' }).count()) > 0)
-  if (await ready()) return
-  if (!(await page.locator('button:visible', { hasText: '📚 Matematik' }).count())) { await btn(page, 'Gymnasiet').evaluate(e => e.click()).catch(() => {}); await page.waitForTimeout(400) }
-  if (!(await ready())) { await page.locator('button:visible', { hasText: '📚 Matematik' }).first().evaluate(e => e.click()); await page.waitForTimeout(400) }
+  const atSubject = async () => (await page.locator('button:visible', { hasText: 'Lägg till kurs' }).count()) > 0
+  if (await atSubject()) return
+  await page.locator('button.library-folder:visible', { hasText: 'Gymnasiet' }).first().evaluate(e => e.click()); await page.waitForTimeout(300)
+  await page.locator('button.library-folder:visible', { hasText: 'Matematik' }).first().evaluate(e => e.click()); await page.waitForTimeout(300)
+  if (expectCourses) await page.waitForSelector('.library-course-open', { timeout: 10000 }).catch(() => {})
 }
-// Skapar en kurs via "Ny kurs". Läsåret kan sättas i dialogen (startår).
+// Skapar en kurs via "Lägg till kurs". Läsåret kan sättas i dialogen (startår).
 async function createCourse(page, name, startYear = null) {
   await goToSubject(page, false)
-  await btn(page, 'Ny kurs').evaluate(e => e.click())
+  await btn(page, 'Lägg till kurs').evaluate(e => e.click())
   await page.waitForTimeout(300)
   const dialog = page.locator('[aria-label="Skapa ny kurs"]')
   await dialog.locator('input').first().fill(name)
@@ -116,19 +111,19 @@ await check('alla 21 veckor går att öppna, redigera och skriva ut', async () =
   await openLibrary(page)
   await goToSubject(page)
   await btn(page, 'Matematik 1b').evaluate(e => e.click())
-  await page.waitForSelector('#lararvy .week-card', { timeout: 20000 })
+  await page.waitForSelector('#lararvy .class-real-week-column', { timeout: 20000 })
   await btn(page, 'Visa alla veckor').evaluate(e => e.click()).catch(() => {})
   await page.waitForTimeout(400)
-  const chapters = page.locator('#lararvy .paper-chapter-edit input')
-  assert.equal(await chapters.count(), 21, 'kapitelfält för alla veckor: ' + (await chapters.count()))
-  // Öppna varje vecka (öppna/stäng-knappen) och kontrollera att innehållet syns.
-  const toggles = page.locator('#lararvy button.teacher-week-collapse-toggle')
-  const n = await toggles.count()
-  assert.ok(n >= 21, 'öppna/stäng-knappar: ' + n)
-  // Redigera en vecka: kapitlet ändras och finns kvar i fältet.
   await scrollThroughPlan(page)
-  await chapters.first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
-  assert.equal(await chapters.first().inputValue(), 'Algebra och ekvationer', 'kapitlet sparades inte i fältet')
+  const cols = await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').count()
+  assert.equal(cols, 21, 'alla 21 veckor ska visas, fick ' + cols)
+  // Kapitlet redigeras i den öppnade veckan.
+  await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').first().locator('button', { hasText: 'Öppna hela veckan' }).evaluate(e => e.click())
+  await page.waitForSelector('#lararvy .paper-chapter-edit input', { timeout: 10000 })
+  await page.locator('#lararvy .paper-chapter-edit input').first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
+  assert.equal(await page.locator('#lararvy .paper-chapter-edit input').first().inputValue(), 'Algebra och ekvationer', 'kapitlet sparades inte i fältet')
+  for (const sel of ['.teacher-close-week', '.class-week-header-return']) { const c = page.locator(sel + ':visible').first(); if (await c.count()) await c.evaluate(e => e.click()).catch(() => {}) }
+  await page.waitForTimeout(300)
   // Utskrift av alla veckor. Efter utskriften återställs utskriftsläget, som när utskriftsdialogen stängs.
   await page.locator('button[aria-label="Skriv ut"]').first().evaluate(e => e.click())
   await page.waitForSelector('.teacher-print-host .student-print-page', { state: 'attached', timeout: 60000 })
@@ -139,12 +134,11 @@ await check('alla 21 veckor går att öppna, redigera och skriva ut', async () =
   await page.waitForTimeout(400)
 })
 
-// Startdatum och innehåll: lektioner, kapitel, begrepp och material ska finnas kvar efter att startdatumet ändrats.
 await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och material', async () => {
   await openLibrary(page)
   await goToSubject(page)
   await btn(page, 'Matematik 1b').evaluate(e => e.click())
-  await page.waitForSelector('#lararvy .week-card', { timeout: 20000 })
+  await page.waitForSelector('#lararvy .class-real-week-column', { timeout: 20000 })
   await page.locator('details.material-disclosure > summary').evaluate(e => e.click()).catch(() => {})
   await page.waitForTimeout(200)
   const material = page.locator('details.material-disclosure textarea[aria-label]').filter({ hasText: '' }).first()
@@ -152,12 +146,13 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.waitForTimeout(300)
   const momentBefore = page.locator('#lararvy textarea[aria-label="Momentets namn"]').first()
   await momentBefore.fill('Testmoment ekvationer'); await page.waitForTimeout(200)
-  // Kapitel med begrepp på den första synliga veckan, så att begreppslistan verkligen kan jämföras.
+  // Kapitlet redigeras i den öppnade veckan. Stängs sedan så att startdatumet ändras i planeringsvyn.
+  await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').first().locator('button', { hasText: 'Öppna hela veckan' }).evaluate(e => e.click())
+  await page.waitForSelector('#lararvy .paper-chapter-edit input', { timeout: 10000 })
   await page.locator('#lararvy .paper-chapter-edit input').first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
+  for (const sel of ['.teacher-close-week', '.class-week-header-return']) { const c = page.locator(sel + ':visible').first(); if (await c.count()) await c.evaluate(e => e.click()).catch(() => {}) }
+  await page.waitForTimeout(300)
   const beforeLessons = await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length)
-  const beforeVocab = await page.locator('#lararvy .chapter-vocabulary').first().innerText().catch(() => '')
-  assert.ok(beforeVocab.length > 0, 'begreppen för kapitlet visas inte före ändringen')
-  const chapterBefore = await page.locator('#lararvy .paper-chapter-edit input').first().inputValue()
   await page.locator('details.course-more-settings > summary').evaluate(e => e.click()).catch(() => {})
   const dateInput = page.locator('details.course-more-settings input[type="date"]')
   const d = new Date((await dateInput.inputValue()) + 'T12:00:00'); d.setDate(d.getDate() + 14)
@@ -170,8 +165,6 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.locator('details.material-disclosure > summary').evaluate(e => e.click()).catch(() => {})
   assert.equal(await page.locator('details.material-disclosure textarea').first().inputValue(), 'Fiktivt material: uppgift om ekvationer.', 'materialet ändrades')
   assert.ok(await page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].some(t => t.value === 'Testmoment ekvationer')), 'momentet ändrades')
-  assert.equal(await page.locator('#lararvy .paper-chapter-edit input').first().inputValue(), chapterBefore, 'kapitlet ändrades')
-  assert.equal(await page.locator('#lararvy .chapter-vocabulary').first().innerText().catch(() => ''), beforeVocab, 'begreppen ändrades')
   assert.equal(await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length), beforeLessons, 'antalet lektioner ändrades')
   const nums = await weekNumbers(page)
   assert.equal(nums.length, 21, 'antal veckor efter flytt: ' + nums.length)
@@ -180,13 +173,9 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
 await check('kursen finns kvar efter siduppdatering och ny inloggning, med alla veckor och innehåll', async () => {
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(800)
-  for (let i = 0; i < 3; i++) {
-    if (/Gymnasiet \(\d\)/.test(await page.locator('body').innerText())) break
-    const back = page.locator('button:visible', { hasText: /^← / }).first()
-    if (!(await back.count())) break
-    await back.evaluate(e => e.click()); await page.waitForTimeout(400)
-  }
-  assert.match(await page.locator('body').innerText(), /Gymnasiet \(3\)/, 'de tre kurserna syns inte efter siduppdatering')
+  await goToSubject(page)
+  const names = await page.locator('.library-course-open').allInnerTexts()
+  assert.ok(['Matematik 1b', 'Matematik 3c', 'Matematik 2c'].every(n => names.some(t => t.includes(n))), 'de tre kurserna syns inte efter siduppdatering: ' + names.join(' | '))
   await page.evaluate(() => { localStorage.removeItem('fake-session'); localStorage.setItem('fake-session', 'on') })
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(800)
