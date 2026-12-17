@@ -1233,6 +1233,8 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen }
           <button type="button" className="secondary" onClick={() => onOpen(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
           <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
             <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
+            {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
+            <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff', resize: 'vertical' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
             <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
           </article></ScaledWeek>
         </div>

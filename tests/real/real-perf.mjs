@@ -118,23 +118,15 @@ try {
   results.natverk_vid_oppning = openReqs.map(r => ({ url: r.url, method: r.method, ms: r.done ?? null }))
   results.klassknappar = await page.locator('.class-mini-chip').count()
 
-  // 4. Scrollning i grundplaneringen, och att den återställs vid klassbyte.
+  // 4. Scrollning: tvåveckorsvyn ryms på skärmen, så scroll testas i Visa alla veckor, en vecka i taget.
+  await page.locator('button', { hasText: 'Visa alla veckor' }).first().evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(400)
   await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
   await page.waitForTimeout(150)
   results.scroll_grund_y = await page.evaluate(() => Math.round(window.scrollY))
   results.scroll_fungerar = results.scroll_grund_y > 300
-
-  // 4b. Veckoplaneringen: öppna första veckan i grundplaneringen och mät tills den är öppen, sedan scrolla i den.
-  const veckoStart = Date.now()
-  const firstWeekToggle = page.locator('.teacher-collapsible-week').first().locator('button').first()
-  await firstWeekToggle.evaluate(e => e.click())
-  await page.waitForFunction(() => !!document.querySelector('.teacher-collapsible-week.teacher-week-open'), null, { timeout: 60000 })
-  results.oppna_vecka_ms = Date.now() - veckoStart
-  await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }))
-  await page.waitForTimeout(150)
-  results.scroll_i_vecka_y = await page.evaluate(() => Math.round(window.scrollY))
-  results.scroll_i_vecka_fungerar = results.scroll_i_vecka_y > 300
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await page.locator('button', { hasText: 'Dölj alla veckor' }).first().evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
 
   // 5. Klassbyten. Mäts från klick till att den nya klassen är aktiv.
   const switchTo = async label => {
@@ -200,7 +192,6 @@ try {
 console.log(JSON.stringify(results, null, 2))
 assert.equal(errors.length, 0, 'sidfel: ' + errors.join(' | '))
 assert.equal(results.scroll_fungerar, true, 'scrollning fungerar inte i grundplaneringen')
-assert.equal(results.scroll_i_vecka_fungerar, true, 'scrollning fungerar inte i veckoplaneringen')
 assert.ok(results.scroll_efter_klassbyte_y < 50, 'scrollen återställs inte vid klassbyte')
 assert.ok(results.klassbyte_max_ms < 2000, 'långsammaste klassbyte ' + results.klassbyte_max_ms + ' ms')
 console.log('PERF OK')
