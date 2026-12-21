@@ -694,7 +694,7 @@ function sanitizeForStudents(plan) {
 
 function ResourceIcon({ kind, fallback }) {
   if (kind === 'youtube') return <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="M10 8l6 4-6 4z" fill="white"/></svg>
-  const types = { pdf: ['#E5252A', 'PDF'], pptx: ['#D24726', 'P'], word: ['#185ABD', 'W'], excel: ['#107C41', 'X'], file: ['#4285F4', '↗'], link: ['#2563EB', '↗'] }
+  const types = { pdf: ['#E5252A', 'PDF'], pptx: ['#D24726', 'P'], word: ['#185ABD', 'W'], excel: ['#107C41', 'X'], slides: ['#F4B400', 'G'], gdoc: ['#4285F4', 'G'], gsheet: ['#0F9D58', 'G'], file: ['#4285F4', '↗'], link: ['#2563EB', '↗'] }
   const [color, label] = types[kind] || ['#2563EB', fallback || '↗']
   return <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M5 1h9l6 6v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill={color}/><path d="M14 1v6h6" fill="white" opacity=".65"/><text x="11.5" y="17" textAnchor="middle" fontSize={label.length > 1 ? 6 : 12} fontWeight="bold" fill="white">{label}</text></svg>
 }
@@ -711,6 +711,9 @@ function resourceInfo(url) {
     if (/\.(pdf)(?:$)/i.test(path)) return { label: 'PDF', icon: 'PDF', kind: 'pdf' }
     if (/\.(docx?)(?:$)/i.test(path)) return { label: 'Word', icon: 'W', kind: 'word' }
     if (/\.(xlsx?)(?:$)/i.test(path)) return { label: 'Excel', icon: 'X', kind: 'excel' }
+    if (host === 'docs.google.com' && path.startsWith('/presentation/')) return { label: 'Google Slides', icon: 'G', kind: 'slides' }
+    if (host === 'docs.google.com' && path.startsWith('/document/')) return { label: 'Google Docs', icon: 'G', kind: 'gdoc' }
+    if (host === 'docs.google.com' && path.startsWith('/spreadsheets/')) return { label: 'Google Sheets', icon: 'G', kind: 'gsheet' }
     if (host === 'drive.google.com' || host.endsWith('.onedrive.com') || host.endsWith('.sharepoint.com')) return { label: 'Fil', icon: '↗', kind: 'file' }
     return { label: 'Länk', icon: '↗', kind: 'link' }
   } catch { return null }
