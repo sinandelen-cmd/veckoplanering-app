@@ -1225,24 +1225,52 @@ function ScaledWeek({ children, fitHeight = false }) {
 
 // Grundplanering i samma layout som klassvyn: två veckor bredvid varandra, eller en vecka i taget med "Visa alla veckor".
 // Alla lektioner i veckan visas. Redigering av lektionerna går via LessonDetails. Kapitel, rubrik och övrigt redigeras i "Öppna hela veckan".
+// Ett veckopapper i tvåveckorsvyn: ett A4-papper (210 × 297 mm) på skärmen, med samma kompakta stil som veckokortet.
+// Papperet växer om veckan är längre än en sida. Sidantalet visas, och ingen text klipps.
+const GRUND_SHEET_RATIO = 297 / 210
+function GrundWeekSheet({ number, dataWeek, children }) {
+  const sheetRef = useRef(null)
+  const [pageCount, setPageCount] = useState(1)
+  useEffect(() => {
+    const el = sheetRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    // Mäter bara veckan (inte kontrollerna ovanför), i samma skala som papperet.
+    const update = () => {
+      const week = el.querySelector('.calendar-inline-week')
+      if (!week) return
+      const box = week.getBoundingClientRect()
+      if (!box.width) return
+      setPageCount(Math.max(1, Math.ceil(box.height / (box.width * GRUND_SHEET_RATIO) - 0.001)))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return <div ref={sheetRef} className="class-real-week-column week-card teacher-collapsible-week paper-sheet" data-week={dataWeek}>
+    {children}
+    <div className="paper-page-count" aria-live="polite">{pageCount > 1 ? `Vid utskrift: ${pageCount} A4-sidor` : 'Vid utskrift: 1 A4-sida'}</div>
+  </div>
+}
+
 function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen, onShiftWeeks }) {
   const currentStart = mondayOf(new Date())
   return <div className={'class-real-two-weeks-grid'+(showAll?' class-real-stack':'')} style={{'--class-week-columns':showAll?1:2}}>
     {items.map(({ week, index }) => {
       const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
-      return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
+      return <GrundWeekSheet key={`${week.weekStart || week.weekNumber}-${index}`} dataWeek={number}>
         <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
-        <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+        <div className="class-week-fast-preview" style={{background:'transparent',border:'none',borderRadius:0,padding:0,display:'flex',flexDirection:'column',gap:10,minHeight:0}}>
           <button type="button" className="secondary" onClick={() => onOpen(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
           {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
-          <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
+          <ScaledWeek fitHeight={false}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
             <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
             {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
             <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff', resize: 'vertical' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
             <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
           </article></ScaledWeek>
         </div>
-      </div>
+      </GrundWeekSheet>
     })}
   </div>
 }

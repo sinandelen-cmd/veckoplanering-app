@@ -247,6 +247,20 @@
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important;
   align-items: stretch !important;
 }
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name {
+  align-self: start !important;
+  min-height: 0 !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name textarea {
+  min-height: 0 !important;
+  height: auto !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name > * {
+  min-height: 0 !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name .moment-inner-actions > * {
+  min-height: 0 !important;
+}
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column {
   min-width: 0 !important;
   padding: 8px !important;
@@ -269,4 +283,30 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell input {
   height: auto !important;
   min-height: 34px !important;
+}
+
+/* Utskrift från grundplaneringen: bara veckopappren skrivs ut, ett A4-papper per vecka, som på skärmen. */
+@media print {
+  @page { size: A4 portrait; margin: 9mm; }
+  body.print-grund-sheets * { visibility: hidden !important; }
+  body.print-grund-sheets .class-real-two-weeks-grid,
+  body.print-grund-sheets .class-real-two-weeks-grid * { visibility: visible !important; }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid {
+    position: absolute !important; left: 0 !important; top: 0 !important;
+    width: 190mm !important; display: block !important; max-width: none !important;
+    grid-template-columns: none !important;
+  }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid > .paper-sheet {
+    width: 190mm !important; max-width: 190mm !important; display: block !important;
+  }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid .paper-sheet {
+    margin: 0 !important;
+    box-shadow: none !important; border: none !important; padding: 0 !important;
+    break-after: page !important; page-break-after: always !important; break-inside: auto !important;
+  }
+  body.print-grund-sheets .paper-sheet:last-child { break-after: auto !important; page-break-after: auto !important; }
+  body.print-grund-sheets .paper-sheet > strong,
+  body.print-grund-sheets .paper-sheet button,
+  body.print-grund-sheets .paper-sheet .grund-week-date,
+  body.print-grund-sheets .paper-sheet .paper-page-count { display: none !important; }
 }
