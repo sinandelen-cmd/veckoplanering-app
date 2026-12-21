@@ -236,3 +236,7 @@
   .plan-tree-columns { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .plan-tree-school { font-size: 18px; }
 }
+
+/* Datumfältet för veckans måndag i grundplaneringen. */
+.grund-week-date { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #5b6673; }
+.grund-week-date input { font: inherit; padding: 6px 8px; border: 1px solid #cbd5dc; border-radius: 8px; background: #fff; }
