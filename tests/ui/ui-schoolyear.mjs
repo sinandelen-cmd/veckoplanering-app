@@ -68,6 +68,31 @@ await check('nytt läsår flyttar alla veckor och behåller samma antal och inne
   for (const d of after) assert.equal(toDate(d).getDay(), 1, 'veckodatum är inte en måndag: ' + d)
 })
 
+const closures = page.locator('details[aria-label="Skollov och studiedagar"]')
+await check('skollov och studiedagar syns och kan läggas till', async () => {
+  await closures.locator('summary').first().click()
+  await page.waitForTimeout(200)
+  await closures.locator('button', { hasText: 'Lägg till lov eller studiedag' }).first().click()
+  await page.waitForTimeout(200)
+  assert.ok(await closures.locator('label:has-text("Från") input[type="date"]').count() > 0, 'lovets datum syns inte')
+})
+
+await check('lov flyttas med samma antal veckor när läsåret byts och markeras ej verifierat', async () => {
+  const yearInput = page.locator('input[aria-label="Läsårets startår"]').first()
+  await yearInput.fill(String(startYear))
+  await yearInput.dispatchEvent('change')
+  await page.waitForTimeout(500)
+  const from = closures.locator('label:has-text("Från") input[type="date"]').first()
+  const startBefore = await from.inputValue()
+  await yearInput.fill(String(startYear + 1))
+  await yearInput.dispatchEvent('change')
+  await page.waitForTimeout(500)
+  const startAfter = await closures.locator('label:has-text("Från") input[type="date"]').first().inputValue()
+  const days = (toDate(startAfter) - toDate(startBefore)) / 86400000
+  assert.ok(days === 364 || days === 371, 'lovet flyttades ' + days + ' dagar')
+  assert.ok(await closures.locator('text=Ej verifierat').count() > 0, 'lovet är inte markerat som ej verifierat')
+})
+
 await check('tillbaka till föregående läsår flyttar veckorna tillbaka', async () => {
   const yearInput = page.locator('input[aria-label="Läsårets startår"]').first()
   await yearInput.fill(String(startYear))
