@@ -332,3 +332,8 @@
   font-size: 12px !important;
   line-height: 1.4 !important;
 }
+
+/* Det finns alltid 2 cm under momentfältet i tvåveckorsvyn, så att länkarna får plats. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links {
+  min-height: 2cm !important;
+}
