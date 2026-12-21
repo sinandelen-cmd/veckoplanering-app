@@ -337,3 +337,28 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links {
   min-height: 2cm !important;
 }
+
+/* Länk-ikonen (🔗) ligger på samma rad som länkens penna i tvåveckorsvyn. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px 6px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  align-self: center !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  width: auto !important;
+  flex: 0 0 auto !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  display: inline-flex !important;
+}
