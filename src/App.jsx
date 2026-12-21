@@ -2497,13 +2497,22 @@ const addNewTeacherWeek = () => setPlan(p => {
         const subjects = entries.filter(item => item.school === school && inView(item) && matches(item))
         return { school, subjects, courses: subjects.reduce((sum, item) => sum + coursesOf(item).length, 0) }
       })
+      const renderSchoolTree = ({ school, subjects, courses }) => <div key={school} className={`plan-tree-col${school === 'Gymnasiet' ? ' plan-tree-gym' : ''}`}>
+        <button type="button" className="plan-tree-school" onClick={() => navigateLibrary(school, '')}>{school}<small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small></button>
+        {subjects.map(item => <div key={item.key} className="plan-tree-subject">
+          <button type="button" className="plan-tree-subject-name" onClick={() => navigateLibrary(item.school, item.key)}>{item.subject}{item.archived ? ' · arkiverat' : ''}</button>
+          <ul className="plan-tree-courses">{coursesOf(item).map(course => <li key={course.row.id}>{course.row.title || course.info.course}</li>)}</ul>
+        </div>)}
+        {!subjects.length && <p className="muted">{showArchive ? 'Inga arkiverade ämnen.' : 'Inga ämnen än.'}</p>}
+      </div>
+      const treeSchools = schoolCounts.filter(({ school }) => school !== 'Övriga planeringar')
+      const otherSchools = schoolCounts.filter(({ school, subjects }) => school === 'Övriga planeringar' && subjects.length)
       return <section className="card library-card" id="mina-arsplaneringar">
         {toolbar}
         <h2 className="library-title">{showArchive ? 'Arkiv' : 'Mina planeringar'}</h2>
-        <div className="library-list">
-          {schoolCounts.map(({ school, subjects, courses }) => <button key={school} type="button" className="library-folder" onClick={() => navigateLibrary(school, '')}>
-            <span>📁 {school}</span><small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small>
-          </button>)}
+        <div className="plan-tree">
+          {treeSchools.length > 0 && <div className="plan-tree-columns">{treeSchools.map(renderSchoolTree)}</div>}
+          {otherSchools.map(renderSchoolTree)}
         </div>
         {!schoolCounts.length && <p className="muted">Skolformerna är dolda i inställningen ⚙ Visa skolformer.</p>}
         {!showArchive && <p className="muted library-note">Ämnen skapas med ＋ Nytt ämne. Kurser skapas inne i ämnet.</p>}
