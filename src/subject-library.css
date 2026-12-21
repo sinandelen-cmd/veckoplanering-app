@@ -386,3 +386,20 @@
 .teacher-months-all-weeks > .teacher-week-navigation > .teacher-week-global-actions {
   margin-left: 0 !important;
 }
+
+/* Grundplaneringens papper är alltid A4 (210 × 297), oavsett skärmens proportioner. Innehållet förminskas i stället för att papperet växer. */
+#lararvy .class-real-two-weeks-grid .paper-sheet,
+.teacher-months .class-real-two-weeks-grid .paper-sheet {
+  aspect-ratio: 210 / 297 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Smala skärmar (telefon, liten surfplatta): en vecka i taget i full bredd, så att A4-papperet blir läsbart. */
+@media (max-width: 760px) {
+  #lararvy .class-real-two-weeks-grid.class-real-two-weeks-grid:not(.class-real-stack),
+  #lararvy .class-real-two-weeks .class-real-two-weeks-grid.class-real-two-weeks-grid:not(.class-real-stack) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
