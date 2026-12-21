@@ -94,7 +94,7 @@ await check('Sida och Uppgift delar resten och ligger bredvid Moment på samma r
 await check('långt moment radbryts, textrutan växer och saknar intern rullningslist', async () => {
   const m = await measureGrid(p.page)
   assert.equal(m.taScroll, 0, 'intern rullning i momentrutan: ' + m.taScroll + 'px')
-  assert.ok(m.taLines >= 6 && m.taLines <= 12, 'antal textrader i momentet: ' + m.taLines)
+  assert.ok(m.taLines >= 4 && m.taLines <= 12, 'antal textrader i momentet: ' + m.taLines)
 })
 await check('inga intern rullning i Sida och Uppgift-rutorna', async () => {
   const bad = await p.page.evaluate(() => [...document.querySelectorAll('#lararvy .lesson .topic-grid textarea')].filter(t => t.scrollHeight - t.clientHeight > 2).length)

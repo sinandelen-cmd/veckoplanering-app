@@ -322,3 +322,13 @@
   margin: 0;
   line-height: 1;
 }
+
+/* Texten i moment, sida och uppgift är alltid storlek 12 i tvåveckors- och alla-veckor-vyn. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name .topic-name-display,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell input,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell span {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
