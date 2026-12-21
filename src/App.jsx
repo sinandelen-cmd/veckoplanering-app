@@ -1231,6 +1231,7 @@ const GRUND_SHEET_RATIO = 297 / 210
 function GrundWeekSheet({ number, dataWeek, children }) {
   const sheetRef = useRef(null)
   const [pageCount, setPageCount] = useState(1)
+  const [shrunk, setShrunk] = useState(false)
   useEffect(() => {
     const el = sheetRef.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
@@ -1240,7 +1241,20 @@ function GrundWeekSheet({ number, dataWeek, children }) {
       if (!week) return
       const box = week.getBoundingClientRect()
       if (!box.width) return
-      setPageCount(Math.max(1, Math.ceil(box.height / (box.width * GRUND_SHEET_RATIO) - 0.001)))
+      // Mäter i samma skala som papperet och tar bort den förminskning som redan är satt.
+      const current = Number(week.dataset.fitScale || 1)
+      const naturalW = box.width / current
+      const naturalH = box.height / current
+      // Veckan är alltid en A4: om den är för lång förminskas den (samma proportioner) så att den får plats på en sida.
+      const fit = Math.min(1, (naturalW * GRUND_SHEET_RATIO) / naturalH) * 0.99
+      const zoom = fit >= 1 ? 1 : Math.round(fit * 1000) / 1000
+      if (zoom !== current) {
+        week.style.transform = zoom === 1 ? '' : `scale(${zoom})`
+        week.style.transformOrigin = 'top center'
+        week.dataset.fitScale = String(zoom)
+      }
+      setShrunk(zoom < 1)
+      setPageCount(Math.max(1, Math.ceil(naturalH / (naturalW * GRUND_SHEET_RATIO) - 0.001)))
     }
     update()
     const observer = new ResizeObserver(update)
@@ -1249,7 +1263,7 @@ function GrundWeekSheet({ number, dataWeek, children }) {
   }, [])
   return <div ref={sheetRef} className="class-real-week-column week-card teacher-collapsible-week paper-sheet" data-week={dataWeek}>
     {children}
-    <div className="paper-page-count" aria-live="polite">{pageCount > 1 ? `Vid utskrift: ${pageCount} A4-sidor` : 'Vid utskrift: 1 A4-sida'}</div>
+    <div className="paper-page-count" aria-live="polite">{shrunk ? 'Vid utskrift: 1 A4-sida (förminskad för att få plats)' : pageCount > 1 ? `Vid utskrift: ${pageCount} A4-sidor` : 'Vid utskrift: 1 A4-sida'}</div>
   </div>
 }
 
