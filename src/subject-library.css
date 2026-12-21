@@ -362,3 +362,12 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
   display: inline-flex !important;
 }
+
+/* Länk-ikonen ligger längst till höger på raden, efter länkens penna. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link {
+  flex: 1 1 auto !important;
+  justify-content: space-between !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  margin-left: auto !important;
+}
