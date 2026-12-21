@@ -371,3 +371,18 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
   margin-left: auto !important;
 }
+
+/* Visa alla veckor: pilarna och veckan ligger i mitten av sidan, med pilarna ovanför veckan. */
+.teacher-months-all-weeks > .teacher-week-navigation {
+  justify-content: center !important;
+}
+.teacher-months-all-weeks .class-real-two-weeks-grid.class-real-stack {
+  justify-items: center;
+}
+.teacher-months-all-weeks .class-real-two-weeks-grid.class-real-stack > .paper-sheet {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.teacher-months-all-weeks > .teacher-week-navigation > .teacher-week-global-actions {
+  margin-left: 0 !important;
+}
