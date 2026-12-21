@@ -217,7 +217,7 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell {
   flex: 0 0 auto !important;
   height: auto !important;
-  min-height: 58px !important;
+  min-height: 36px !important;
   max-height: none !important;
 }
 
@@ -240,3 +240,33 @@
 /* Datumfältet för veckans måndag i grundplaneringen. */
 .grund-week-date { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #5b6673; }
 .grund-week-date input { font: inherit; padding: 6px 8px; border: 1px solid #cbd5dc; border-radius: 8px; background: #fff; }
+
+/* Höjd och bredd i tvåveckors- och alla-veckor-vyn: moment, sida och uppgift växer och krymper med innehållet.
+   Sida- och uppgiftskolumnerna har alltid samma bredd, och de står i samma höjd i varje lektion. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column {
+  min-width: 0 !important;
+  padding: 8px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name .topic-name-display {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 6px 10px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell {
+  margin-bottom: 4px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell span {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  padding: 6px 8px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell input {
+  height: auto !important;
+  min-height: 34px !important;
+}
