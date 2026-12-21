@@ -244,9 +244,10 @@
 /* Höjd och bredd i tvåveckors- och alla-veckor-vyn: moment, sida och uppgift växer och krymper med innehållet.
    Sida- och uppgiftskolumnerna har alltid samma bredd, och de står i samma höjd i varje lektion. */
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-columns: minmax(0, 1fr) max-content max-content !important;
   align-items: stretch !important;
 }
+
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name {
   align-self: start !important;
   min-height: 0 !important;
@@ -309,4 +310,15 @@
   body.print-grund-sheets .paper-sheet button,
   body.print-grund-sheets .paper-sheet .grund-week-date,
   body.print-grund-sheets .paper-sheet .paper-page-count { display: none !important; }
+}
+
+/* Plus-knappen sitter nu på samma rad som det sista fältet i sida/uppgift */
+#lararvy .class-real-two-weeks-grid .topic-cell > .topic-corner-add.lesson-bare-icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
 }
