@@ -66,12 +66,32 @@ async function goToSubject(page, expectCourses = true) {
   await page.locator('button.library-folder:visible', { hasText: 'Matematik' }).first().evaluate(e => e.click()); await page.waitForTimeout(300)
   if (expectCourses) await page.waitForSelector('.library-course-open', { timeout: 10000 }).catch(() => {})
 }
+// Går igenom alla veckor i "Visa alla veckor" en vecka i taget (med ▶), och visar även klara veckor. Returnerar veckonumren i ordning.
+async function walkAllWeeks(page) {
+  const showAll = page.locator('button:visible', { hasText: /^(✕\s*)?(Visa alla veckor|Dölj alla veckor)$/ }).first()
+  const label = (await showAll.innerText().catch(() => '')).trim()
+  if (label.includes('Visa alla veckor') && !label.includes('Dölj')) await showAll.evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
+  const pastToggle = page.locator('button:visible', { hasText: /^Visa \d+ klara veckor$/ }).first()
+  if (await pastToggle.count()) await pastToggle.evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
+  const seen = []
+  let last = ''
+  for (let i = 0; i < 60; i++) {
+    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid .paper-sheet')].map(s => Number(s.getAttribute('data-week'))))
+    // Visas alla veckor staplade (klara veckor valda) finns alla i listan redan.
+    if (cur.length > 1) return cur
+    if (cur.length && !seen.includes(cur[0])) seen.push(cur[0])
+    const key = cur.join(',')
+    if (key === last && i > 0) break
+    last = key
+    await page.locator('button[aria-label="Nästa vecka"]').first().click().catch(() => {})
+    await page.waitForTimeout(200)
+  }
+  return seen
+}
 async function countWeeks(page) {
-  await btn(page, 'Visa alla veckor').evaluate(e => e.click()).catch(() => {})
-  await page.waitForSelector('.week-card', { timeout: 20000 }).catch(() => {})
-  await page.waitForTimeout(400)
-  await scrollThroughPlan(page)
-  const weeks = await page.evaluate(() => document.querySelectorAll('#lararvy .week-card').length)
+  const weeks = (await walkAllWeeks(page)).length
   const lessons = await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length)
   await btn(page, 'Dölj alla veckor').evaluate(e => e.click()).catch(() => {})
   return { weeks, lessons }

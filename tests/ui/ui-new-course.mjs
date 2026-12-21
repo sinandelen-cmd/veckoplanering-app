@@ -66,13 +66,32 @@ async function createCourse(page, name, startYear = null) {
   await page.waitForTimeout(300)
 }
 // Veckorna i alla-veckor-vyn: veckonummer i visningsordning.
+// Går igenom alla veckor i "Visa alla veckor" en vecka i taget (med ▶), och visar även klara veckor. Returnerar veckonumren i ordning.
+async function walkAllWeeks(page) {
+  const showAll = page.locator('button:visible', { hasText: /^(✕\s*)?(Visa alla veckor|Dölj alla veckor)$/ }).first()
+  const label = (await showAll.innerText().catch(() => '')).trim()
+  if (label.includes('Visa alla veckor') && !label.includes('Dölj')) await showAll.evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
+  const pastToggle = page.locator('button:visible', { hasText: /^Visa \d+ klara veckor$/ }).first()
+  if (await pastToggle.count()) await pastToggle.evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
+  const seen = []
+  let last = ''
+  for (let i = 0; i < 60; i++) {
+    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid .paper-sheet')].map(s => Number(s.getAttribute('data-week'))))
+    // Visas alla veckor staplade (klara veckor valda) finns alla i listan redan.
+    if (cur.length > 1) return cur
+    if (cur.length && !seen.includes(cur[0])) seen.push(cur[0])
+    const key = cur.join(',')
+    if (key === last && i > 0) break
+    last = key
+    await page.locator('button[aria-label="Nästa vecka"]').first().click().catch(() => {})
+    await page.waitForTimeout(200)
+  }
+  return seen
+}
 async function weekNumbers(page) {
-  await btn(page, 'Visa alla veckor').evaluate(e => e.click()).catch(() => {})
-  await page.waitForSelector('#lararvy .week-card', { timeout: 20000 })
-  await page.waitForTimeout(400)
-  await scrollThroughPlan(page)
-  const nums = await page.evaluate(() => [...document.querySelectorAll('#lararvy .week-card')].map(c => Number(c.closest('[data-week]')?.getAttribute('data-week'))))
-  return nums
+  return walkAllWeeks(page)
 }
 // Förväntade ISO-veckor för 21 veckor från en måndag (YYYY-MM-DD). Beräknas oberoende av appen.
 function expectedWeeks(mondayIso) {
@@ -112,11 +131,8 @@ await check('alla 21 veckor går att öppna, redigera och skriva ut', async () =
   await goToSubject(page)
   await btn(page, 'Matematik 1b').evaluate(e => e.click())
   await page.waitForSelector('#lararvy .class-real-week-column', { timeout: 20000 })
-  await btn(page, 'Visa alla veckor').evaluate(e => e.click()).catch(() => {})
-  await page.waitForTimeout(400)
-  await scrollThroughPlan(page)
-  const cols = await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').count()
-  assert.equal(cols, 21, 'alla 21 veckor ska visas, fick ' + cols)
+  const walked = await walkAllWeeks(page)
+  assert.equal(walked.length, 21, 'alla 21 veckor ska visas en i taget, fick ' + walked.length)
   // Kapitlet redigeras i den öppnade veckan.
   await page.locator('#lararvy .class-real-two-weeks-grid > .class-real-week-column').first().locator('button', { hasText: 'Öppna hela veckan' }).evaluate(e => e.click())
   await page.waitForSelector('#lararvy .paper-chapter-edit input', { timeout: 10000 })

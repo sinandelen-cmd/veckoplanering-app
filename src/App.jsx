@@ -2138,6 +2138,27 @@ const addNewTeacherWeek = () => setPlan(p => {
   }
 
   // Flyttar veckan på index till ett nytt datum och alla senare veckor med samma antal veckor. Lektionsdatumen följer veckans måndag.
+  // Byter läsår på samma planering: alla veckor flyttas till det nya läsåret, samma antal veckor, och innehållet finns kvar.
+  function changeSchoolYear(schoolYear) {
+    setPlan(previous => {
+      const existing = displayWeeks(previous)
+      const dated = existing.filter(week => week.weekStart).map(week => week.weekStart).sort()
+      if (!dated.length || !schoolYear) return { ...previous, schoolYear }
+      // Förskjutningen räknas från läsårets startvecka (vecka 33) i det gamla läsåret till startveckan i det nya.
+      const oldStart = schoolStartDate(previous.schoolYear, dated[0])
+      const newStart = schoolStartDate(schoolYear, oldStart)
+      const weeksMoved = Math.round((new Date(newStart + 'T12:00:00') - new Date(oldStart + 'T12:00:00')) / (7 * 86400000))
+      const weeksData = existing.map(week => {
+        if (!week.weekStart) return week
+        const weekStart = addWeeks(week.weekStart, weeksMoved)
+        const weekNumber = calendarWeekNumber(weekStart)
+        return { ...week, weekStart, weekNumber, title: !week.title || /^Vecka\s+\d+$/i.test(week.title) ? 'Vecka ' + weekNumber : week.title }
+      })
+      return { ...previous, schoolYear, weeksData }
+    })
+    setStatus('Läsåret är bytt. Alla veckor och innehållet finns kvar, och datumen har flyttats till det nya läsåret.')
+  }
+
   function shiftWeeksFrom(index, newDate) {
     const newMonday = mondayOf(newDate + 'T12:00:00')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(newMonday || '')) return
@@ -3485,7 +3506,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         <details className="course-more-settings">
         <summary>Fler inställningar</summary>
         <div className="form-grid" style={{marginTop:10}}>
-          <label>Läsår<SchoolYearPicker value={plan.schoolYear || ''} onChange={schoolYear => setPlan(p => ({ ...p, schoolYear }))} /></label>
+          <label>Läsår<SchoolYearPicker value={plan.schoolYear || ''} onChange={schoolYear => changeSchoolYear(schoolYear)} /></label>
           <label>Lärobok (valfritt)<input list="course-textbook-choices" value={plan.textbook || ''} onChange={event => setPlan(p => ({ ...p, textbook: event.target.value }))} placeholder="Skriv eller välj en lärobok" /></label>
           <datalist id="course-textbook-choices">{booksForSubject(plan.schoolForm === 'Grundskola' ? 'Grundskola' : 'Gymnasiet', plan.subject || '').map(book => <option key={book.title} value={book.title} />)}</datalist>
           {plan.schoolForm === 'Grundskola' && <label>Årskurs<select value={plan.grade || ''} onChange={event => setPlan(p => ({ ...p, grade: event.target.value }))}><option value="">Välj årskurs</option>{Array.from({ length: 9 }, (_, i) => <option key={i + 1} value={'Årskurs ' + (i + 1)}>Årskurs {i + 1}</option>)}</select></label>}
@@ -3575,7 +3596,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         </label>
         <label>Ämne<input value={plan.subject} onChange={e => setPlan({ ...plan, subject: e.target.value })} placeholder="Exempelvis matematik" /></label>
         {['gymnasieskola', 'anpassad-gymnasieskola', 'komvux'].includes(plan.schoolForm) && <label>Kurs/nivå<input value={plan.course || ''} onChange={e => setPlan({ ...plan, course: e.target.value })} placeholder="Exempelvis Matematik nivå 1b" /></label>}
-        <label>Läsår<SchoolYearPicker value={plan.schoolYear} onChange={schoolYear => setPlan(p => ({...p, schoolYear}))} /></label>
+        <label>Läsår<SchoolYearPicker value={plan.schoolYear} onChange={schoolYear => changeSchoolYear(schoolYear)} /></label>
         <label>Klass/grupp<input value={plan.className} onChange={e => setPlan({ ...plan, className: e.target.value })} placeholder="8A" /></label>
         <label>Län/region<select value={plan.county || ''} onChange={e => setPlan(p => ({ ...p, county: e.target.value, municipality: '' }))}>
           <option value="">Välj län/region</option>
