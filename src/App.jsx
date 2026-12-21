@@ -2154,7 +2154,9 @@ const addNewTeacherWeek = () => setPlan(p => {
         const weekNumber = calendarWeekNumber(weekStart)
         return { ...week, weekStart, weekNumber, title: !week.title || /^Vecka\s+\d+$/i.test(week.title) ? 'Vecka ' + weekNumber : week.title }
       })
-      return { ...previous, schoolYear, weeksData }
+      // Lov och studiedagar flyttas med samma antal veckor. De markeras som ej kontrollerade, eftersom datumen måste kontrolleras mot kommunens beslut.
+      const schoolClosures = (previous.schoolClosures || []).map(item => (validSchoolClosure(item) ? { ...item, startDate: addWeeks(item.startDate, weeksMoved), endDate: addWeeks(item.endDate, weeksMoved), verified: false } : item))
+      return { ...previous, schoolYear, weeksData, schoolClosures }
     })
     setStatus('Läsåret är bytt. Alla veckor och innehållet finns kvar, och datumen har flyttats till det nya läsåret.')
   }
