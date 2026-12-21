@@ -125,11 +125,16 @@ const weekNumbers = async page => (await columns(page)).map(c => c.wk)
   const { page, errors } = await openPlan('Veckotest omvand', [reversedRow])
   await page.locator('button', { hasText: 'Visa alla veckor' }).first().click()
   await page.waitForTimeout(500)
-  await check('Visa alla veckor visar alla 21 veckor, en i taget i en kolumn', async () => {
+  await check('Visa alla veckor visar en vecka i taget, och klara veckor visas inte förrän de väljs', async () => {
     const cols = await columns(page)
-    assert.equal(cols.length, 21, 'alla 21 veckor ska visas, fick ' + cols.length)
-    cols.forEach(c => assert.equal(Math.round(c.x), Math.round(cols[0].x), 'veckorna ligger inte i en kolumn'))
-    for (let i = 1; i < cols.length; i++) assert.ok(cols[i].y > cols[i - 1].y, 'veckorna är inte under varandra i ordning')
+    assert.equal(cols.length, 1, 'exakt en vecka ska visas, fick ' + cols.length)
+    const toggle = page.locator('button:visible', { hasText: /klara veckor/ }).first()
+    if (await toggle.count()) {
+      await toggle.click()
+      await page.waitForTimeout(300)
+      const after = await columns(page)
+      assert.equal(after.length, 1, 'även med klara veckor ska en vecka i taget visas, fick ' + after.length)
+    }
   })
   await check('Visa alla veckor: en vecka är i full bredd och läsbar', async () => {
     const cols = await columns(page)
