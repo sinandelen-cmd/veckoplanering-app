@@ -3265,6 +3265,24 @@ const addNewTeacherWeek = () => setPlan(p => {
   }
   const returnToPlanningTree = () => { setTeacherTab('bibliotek'); setCalendarOpen(false); setOpenedFromLibrary(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const [coursePicker, setCoursePicker] = useState(null)
+  // Lärarens egna läromedel (tabellen laromedel). Läses in vid inloggning och visas i förslagen vid skapande av kurs.
+  const [ownTextbooks, setOwnTextbooks] = useState([])
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    let cancelled = false
+    supabase.from('laromedel').select('title,subject,school,publisher').eq('user_id', session.user.id)
+      .then(({ data, error }) => { if (!cancelled && !error) setOwnTextbooks(data || []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [session?.user?.id])
+  // Förslag för skolform och ämne: lärarens egna först, sedan katalogen. Inga dubbletter.
+  const textbookOptions = (school, subject) => {
+    const own = ownTextbooks.filter(book => (!book.school || book.school === school) && (!book.subject || book.subject === subject))
+      .map(book => ({ title: book.title, publisher: book.publisher || 'Egen' }))
+    const catalogue = booksForSubject(school, subject).map(book => ({ title: book.title, publisher: book.publisher }))
+    const seen = new Set()
+    return [...own, ...catalogue].filter(book => { if (seen.has(book.title)) return false; seen.add(book.title); return true })
+  }
   const [intakeMessage, setIntakeMessage] = useState('')
   // Varning som syns i alla vyer, till exempel när en återställning gav upp. Användaren stänger den.
   const [repairNotice, setRepairNotice] = useState('')
@@ -3277,6 +3295,11 @@ const addNewTeacherWeek = () => setPlan(p => {
     if (!String(item.subject || '').trim()) return setStatus('Kursen saknar ämne. Öppna ämnet i mappträdet och skapa kursen därifrån.')
     if (!String(item.course || '').trim()) return setStatus('Ange kursens namn.')
     if (!confirmNavigation()) return
+    // Ett läromedel som inte finns i förslagen sparas på kontot, så att det syns i sökningen nästa gång. Fel här stoppar inte skapandet.
+    if (name && !textbookOptions(item.school, item.subject).some(book => book.title === name)) {
+      const row = { user_id: session.user.id, title: name, subject: item.subject, school: item.school, publisher: '' }
+      supabase.from('laromedel').insert(row).then(({ error }) => { if (!error) setOwnTextbooks(list => [...list, row]) }).catch(() => {})
+    }
     const schoolYearValue = item.schoolYear || (libraryYear === 'alla' ? defaultSchoolYear() : libraryYear)
     // Lägg till kurs får alltid 21 veckor, med datum som följer läsåret. Befintliga kurser ändras inte här.
     const fresh = {
@@ -3792,7 +3815,7 @@ const addNewTeacherWeek = () => setPlan(p => {
   <label>Kursens namn<input autoFocus value={coursePicker.course} onChange={event => setCoursePicker({...coursePicker, course: capitalizeFirstSwedish(event.target.value)})} placeholder={coursePicker.school === 'Gymnasiet' ? 'Exempel: Matematik 1b' : 'Exempel: Matematik åk 7'} required /></label>
   <label>Läsår<SchoolYearPicker value={coursePicker.schoolYear || ''} onChange={schoolYear => setCoursePicker({...coursePicker, schoolYear})} /></label>
   <label>Läromedel (skriv för att söka i listan)<input list="create-course-textbooks" value={coursePicker.textbook || ''} placeholder="Ex. Matematik 1a Liber" onChange={event => setCoursePicker({...coursePicker, textbook: event.target.value})} /></label>
-  <datalist id="create-course-textbooks">{booksForSubject(coursePicker.school, coursePicker.subject).map(book => <option key={book.title} value={book.title}>{book.publisher}</option>)}</datalist>
+  <datalist id="create-course-textbooks">{textbookOptions(coursePicker.school, coursePicker.subject).map(book => <option key={book.title} value={book.title}>{book.publisher}</option>)}</datalist>
   {materialIntake({
     materials: coursePicker.materials || [], pasted: coursePicker.pastedMaterial || '',
     onPaste: value => setCoursePicker(p => p && ({ ...p, pastedMaterial: value })),
