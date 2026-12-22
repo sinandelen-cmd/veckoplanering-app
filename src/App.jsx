@@ -519,11 +519,11 @@ const TEXTBOOK_CATALOG = {
     Teknik: ["Teknik Direkt","PULS Teknik"],
   },
   Gymnasiet: {
-    Matematik: ['Matematik 5000+','Matematik 7000','Matematik Origo','CordaNova',"Matematik 5000","Matematik 4000","Exponent","M-serien"],
-    Svenska: ['Svenska impulser','Människans texter','Helt enkelt','Språkporten',"Svenska rum","Svenska för livet"],
+    Matematik: ['Matematik 5000+','Matematik 7000','Matematik Origo','CordaNova',"Matematik 5000","Matematik 4000","Exponent","M-serien","Matematik 1a (Liber)","Matematik 1b (Liber)","Matematik 1c (Liber)"],
+    Svenska: ['Svenska impulser','Människans texter','Helt enkelt','Språkporten',"Svenska rum","Svenska för livet","Svenska 1 (Helldén & Svärd)"],
     Engelska: ['Blueprint','Solid Gold','Viewpoints',"Progress Gold","Echo","Blueprint A"],
     Fysik: ['Heureka',"Impuls Fysik","Ergo Fysik"], Kemi: ['Gymnasiekemi',"Kemiboken","Reaktion Kemi"], Biologi: ['Iris',"Biologi Campus","Spira Biologi"],
-    Historia: ['Perspektiv på historien',"Alla tiders historia","Epok Historia"], Samhällskunskap: ['Reflex',"Forum Samhällskunskap","Kompass Samhällskunskap"],
+    Historia: ['Perspektiv på historien',"Alla tiders historia","Epok Historia"], Samhällskunskap: ['Reflex',"Forum Samhällskunskap","Kompass Samhällskunskap","Perspektiv på samhället","Arena 123"],
     Naturkunskap: ['Frank','Synpunkt',"Insikt Naturkunskap"], Företagsekonomi: ['E3000',"Goodwill Företagsekonomi","E2000"],
     Religionskunskap: ["Under samma himmel"],
     Psykologi: ["Psykologi 1 och 2"],
@@ -543,8 +543,14 @@ const TEXTBOOK_PUBLISHERS = {
   'Heureka':'Natur & Kultur','Blueprint':'Liber','Good Stuff':'Liber',
   'Prio Matematik':'Sanoma Utbildning','Eldorado':'Natur & Kultur',
   'Matematik Alfa Beta Gamma':'Liber','Zick Zack':'Sanoma Utbildning',
-  'Simsalabim':'Sanoma Utbildning','Prima svenska':'Gleerups'
+  'Simsalabim':'Sanoma Utbildning','Prima svenska':'Gleerups',
+  'Matematik 1a (Liber)':'Liber','Matematik 1b (Liber)':'Liber','Matematik 1c (Liber)':'Liber',
+  'Svenska 1 (Helldén & Svärd)':'Natur & Kultur','Perspektiv på samhället':'NA förlag','Arena 123':'Gleerups',
+  'Favorit matematik':'Studentlitteratur','Forum Samhällskunskap':'Sanoma Utbildning','Synpunkt':'Gleerups'
 }
+// Källor för läromedlen i katalogen (sökt 2026): Liber M1a/M1b (liber.se-dokument), Natur & Kultur Matematik 5000+/7000 och
+// Svenska 1 (skolors kurslitteraturlistor, bl.a. Kramfors, Alingsås), Sanoma Matte Direkt/Prio/Forum (sanomautbildning.se kataloger),
+// Studentlitteratur Favorit matematik 7–9 (studentlitteratur.se), NA förlag och Gleerups (skolors kurslistor). Ej bekräftade: övriga titlar i katalogen.
 function booksForSubject(school, subject) {
   const group = TEXTBOOK_CATALOG[school] || {}
   const key = Object.keys(group).find(name => name.toLocaleLowerCase('sv') === String(subject).toLocaleLowerCase('sv'))
