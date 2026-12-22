@@ -2603,6 +2603,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         {toolbar}
         <h2 className="library-title">{showArchive ? 'Arkiv' : 'Mina planeringar'}</h2>
         <div className="plan-tree">
+          <div className="plan-tree-root"><strong>Mina planeringar</strong></div>
           {treeSchools.length > 0 && <div className="plan-tree-columns">{treeSchools.map(renderSchoolTree)}</div>}
           {otherSchools.map(renderSchoolTree)}
         </div>
