@@ -605,14 +605,25 @@ function classifyPlanRow(row) {
   const subject = isGymnasium ? (subjectName || courseName.replace(/\s+(?:nivå\s+)?\d+[a-z]?.*$/i, '') || 'Övriga ämnen') : (schoolSubject || 'Övriga ämnen')
   return { school, subject, course: courseName || title, archived: Boolean(data.archived), textbook: String(data.textbook || '').trim() }
 }
-// En kurs i Mina planeringar. Ett klick visar kursens läromedel som undergren.
 // Varje kurs/klass i ett ämne får en egen färg, i ordning. Tolv färger, så att ett vanligt ämne aldrig får dubbletter.
 const PLAN_TREE_COLORS = ['#c0392b', '#2471a3', '#1e8449', '#7d3c98', '#b9770e', '#117a65', '#a04000', '#2e4053', '#d35400', '#1abc9c', '#8e44ad', '#34495e']
-function PlanTreeCourse({ title, textbook, colorIndex = 0 }) {
+// En kurs/klass i Mina planeringar. Alla planeringar med samma kursnamn hamnar under samma rubrik, och varje läromedel listas under den.
+// Planeringar med samma kursnamn grupperas under en rubrik. Varje läromedel blir en egen underrad.
+function groupCoursesByName(courses) {
+  const groups = new Map()
+  for (const course of courses) {
+    const title = String(course.info.course || course.row.title || '').trim()
+    const key = title.toLocaleLowerCase('sv-SE').replace(/\s+/g, ' ')
+    if (!groups.has(key)) groups.set(key, { key, title, books: [] })
+    groups.get(key).books.push({ row: course.row, textbook: String(course.info.textbook || '').trim() })
+  }
+  return [...groups.values()]
+}
+function PlanTreeCourse({ title, books, colorIndex = 0, onOpenBook }) {
   const [open, setOpen] = useState(false)
   return <li style={{ '--course-color': PLAN_TREE_COLORS[colorIndex % PLAN_TREE_COLORS.length] }}>
     <button type="button" className="plan-tree-course-name" aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>
-    {open && <ul className="plan-tree-books">{textbook ? <li className="plan-tree-book">{textbook}</li> : <li className="muted">Inget läromedel valt</li>}</ul>}
+    {open && <ul className="plan-tree-books">{books.length ? books.map(book => <li key={book.row.id} className="plan-tree-book"><button type="button" className="plan-tree-book-name" onClick={() => onOpenBook(book.row)}>{book.textbook || 'Utan läromedel'}</button></li>) : <li className="muted">Inget läromedel valt</li>}</ul>}
   </li>
 }
 // Varning när filer inte gick att radera. Texten visas i statusraden efter sparning eller radering.
@@ -2595,7 +2606,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         <button type="button" className="library-folder plan-tree-school" onClick={() => navigateLibrary(school, '')}>{school}<small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small></button>
         {subjects.map(item => <div key={item.key} className="plan-tree-subject">
           <button type="button" className="library-folder plan-tree-subject-name" onClick={() => navigateLibrary(item.school, item.key)}>{item.subject}{item.archived ? ' · arkiverat' : ''}</button>
-          <ul className="plan-tree-courses">{coursesOf(item).map((course, colorIndex) => <PlanTreeCourse key={course.row.id} title={course.row.title || course.info.course} textbook={course.info.textbook} colorIndex={colorIndex} />)}</ul>
+          <ul className="plan-tree-courses">{groupCoursesByName(coursesOf(item)).map((group, colorIndex) => <PlanTreeCourse key={group.key} title={group.title} books={group.books} colorIndex={colorIndex} onOpenBook={row => loadPlan(row)} />)}</ul>
         </div>)}
         {!subjects.length && <p className="muted">{showArchive ? 'Inga arkiverade ämnen.' : 'Inga ämnen än.'}</p>}
       </div>
@@ -3769,11 +3780,13 @@ const addNewTeacherWeek = () => setPlan(p => {
     
     {teacherTab === "bibliotek" && libraryPanel()}
   </>}
-  </main>{coursePicker && <div className="textbook-picker-backdrop" role="presentation"><form className="textbook-picker course-create-dialog" role="dialog" aria-modal="true" aria-label="Skapa ny kurs" onSubmit={event => { event.preventDefault(); void confirmBook('', coursePicker) }}>
+  </main>{coursePicker && <div className="textbook-picker-backdrop" role="presentation"><form className="textbook-picker course-create-dialog" role="dialog" aria-modal="true" aria-label="Skapa ny kurs" onSubmit={event => { event.preventDefault(); void confirmBook(String(coursePicker.textbook || '').trim(), coursePicker) }}>
   <h3>Skapa ny kurs</h3>
   <p className="muted"><strong>{coursePicker.subject}</strong> · {coursePicker.school}. Ämnet och skolformen är redan valda.</p>
   <label>Kursens namn<input autoFocus value={coursePicker.course} onChange={event => setCoursePicker({...coursePicker, course: capitalizeFirstSwedish(event.target.value)})} placeholder={coursePicker.school === 'Gymnasiet' ? 'Exempel: Matematik 1b' : 'Exempel: Matematik åk 7'} required /></label>
   <label>Läsår<SchoolYearPicker value={coursePicker.schoolYear || ''} onChange={schoolYear => setCoursePicker({...coursePicker, schoolYear})} /></label>
+  <label>Läromedel (skriv för att söka i listan)<input list="create-course-textbooks" value={coursePicker.textbook || ''} placeholder="Ex. Matematik 1a Liber" onChange={event => setCoursePicker({...coursePicker, textbook: event.target.value})} /></label>
+  <datalist id="create-course-textbooks">{booksForSubject(coursePicker.school, coursePicker.subject).map(book => <option key={book.title} value={book.title}>{book.publisher}</option>)}</datalist>
   {materialIntake({
     materials: coursePicker.materials || [], pasted: coursePicker.pastedMaterial || '',
     onPaste: value => setCoursePicker(p => p && ({ ...p, pastedMaterial: value })),
