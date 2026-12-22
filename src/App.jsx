@@ -623,12 +623,24 @@ function groupCoursesByName(courses) {
     if (!groups.has(key)) groups.set(key, { key, title, books: [] })
     groups.get(key).books.push({ row: course.row, textbook: String(course.info.textbook || '').trim() })
   }
-  return [...groups.values()]
+  // Årskurser och kurskoder i rätt ordning: År 7, År 8, År 9, och 1a, 1b, 1c.
+  return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title, 'sv', { numeric: true }))
+}
+// Ett ämne i Mina planeringar. Ett tryck visar kurserna under ämnet. Ämnesnamnet öppnar ämnet.
+function PlanTreeSubject({ subject, archived, courses, onOpenSubject, onOpenBook }) {
+  const [open, setOpen] = useState(false)
+  return <div className="plan-tree-subject">
+    <div className="plan-tree-subject-row">
+      <button type="button" className="library-folder plan-tree-subject-name" aria-expanded={open} onClick={() => setOpen(value => !value)}>{subject}{archived ? ' · arkiverat' : ''}</button>
+      <button type="button" className="secondary plan-tree-subject-open" onClick={onOpenSubject} aria-label={`Öppna ämnet ${subject}`}>Öppna</button>
+    </div>
+    {open && <ul className="plan-tree-courses">{courses.map((group, colorIndex) => <PlanTreeCourse key={group.key} title={group.title} books={group.books} colorIndex={colorIndex} onOpenBook={onOpenBook} />)}</ul>}
+  </div>
 }
 function PlanTreeCourse({ title, books, colorIndex = 0, onOpenBook }) {
   const [open, setOpen] = useState(false)
   return <li style={{ '--course-color': PLAN_TREE_COLORS[colorIndex % PLAN_TREE_COLORS.length] }}>
-    <button type="button" className="plan-tree-course-name" aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>
+    <button type="button" className="plan-tree-course-name" aria-expanded={open} onClick={() => (books.length === 1 ? onOpenBook(books[0].row) : setOpen(value => !value))}>{title}</button>
     {open && <ul className="plan-tree-books">{books.length ? books.map(book => <li key={book.row.id} className="plan-tree-book"><button type="button" className="plan-tree-book-name" onClick={() => onOpenBook(book.row)}>{book.textbook || 'Utan läromedel'}</button></li>) : <li className="muted">Inget läromedel valt</li>}</ul>}
   </li>
 }
@@ -2610,10 +2622,7 @@ const addNewTeacherWeek = () => setPlan(p => {
       })
       const renderSchoolTree = ({ school, subjects, courses }) => <div key={school} className={`plan-tree-col${school === 'Gymnasiet' ? ' plan-tree-gym' : ''}`}>
         <button type="button" className="library-folder plan-tree-school" onClick={() => navigateLibrary(school, '')}>{school}<small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small></button>
-        {subjects.map(item => <div key={item.key} className="plan-tree-subject">
-          <button type="button" className="library-folder plan-tree-subject-name" onClick={() => navigateLibrary(item.school, item.key)}>{item.subject}{item.archived ? ' · arkiverat' : ''}</button>
-          <ul className="plan-tree-courses">{groupCoursesByName(coursesOf(item)).map((group, colorIndex) => <PlanTreeCourse key={group.key} title={group.title} books={group.books} colorIndex={colorIndex} onOpenBook={row => loadPlan(row)} />)}</ul>
-        </div>)}
+        {subjects.map(item => <PlanTreeSubject key={item.key} subject={item.subject} archived={item.archived} courses={groupCoursesByName(coursesOf(item))} onOpenSubject={() => navigateLibrary(item.school, item.key)} onOpenBook={row => loadPlan(row)} />)}
         {!subjects.length && <p className="muted">{showArchive ? 'Inga arkiverade ämnen.' : 'Inga ämnen än.'}</p>}
       </div>
       const treeSchools = schoolCounts.filter(({ school }) => school !== 'Övriga planeringar')
