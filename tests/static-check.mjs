@@ -250,10 +250,11 @@ for (const secret of ['HEMLIG LÄRARNOTERING', 'ENDAST LÄRARE', 'Privat planeri
 }
 assert.equal(studentFixture.weeksData[0].links.length, 2, 'Publicering får inte ändra lärarens data')
 
-// Ny A4-planering: exakt en vecka per sida, alltid förminskad till en sida. Ingen delning över sidor.
-assert.doesNotMatch(printSource, /MIN_PRINT_SCALE|chunkLabel|chunkScale/)
+// Ny A4-planering: en vecka per sida, 50 % golv, delning på lektioner (ingen packning av flera veckor).
+assert.match(printSource, /export const MIN_PRINT_SCALE = 0\.5/)
 assert.match(printSource, /planPrintGroups/)
 assert.match(printSource, /section\.lesson\[data-lesson-index\]/)
+assert.match(printSource, /chunkLabel: count > 1/)
 assert.doesNotMatch(printSource, /groupStudentWeeksForPrint|PRINT_GAP|textLength/)
 
 // A4-kontrakt: stående format, en kolumn och minst 10 pt även för importerat innehåll.

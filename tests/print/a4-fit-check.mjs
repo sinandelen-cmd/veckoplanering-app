@@ -49,7 +49,7 @@ for (const scenario of Object.keys(SCENARIOS)) {
   const markers = expectedMarkers(scenario)
   const screenText = (await page.locator('.student-screen-view').innerText()).replace(/\s+/g, '')
   report(`[${scenario}] alla moment visas på skärmen`, markers.every(marker => screenText.includes(marker)))
-  report(`[${scenario}] veckan förminskas i stället för att delas`, zooms.every(zoom => zoom > 0 && zoom <= 1), `zoom=${zooms.map(z => z.toFixed(2)).join(', ')}`)
+  report(`[${scenario}] textstorlek minst 50 %`, zooms.every(zoom => zoom >= 0.5), `zoom=${zooms.map(z => z.toFixed(2)).join(', ')}`)
 
   await page.emulateMedia({ media: 'print' })
   const clipped = await page.evaluate(() => [...document.querySelectorAll('.student-print-page *')]
@@ -83,14 +83,14 @@ for (const scenario of Object.keys(SCENARIOS)) {
   for (const notice of notices) console.log('   > ' + notice.replace(/\n/g, ' '))
   await page.close()
 }
-// Specifikt krav: när vecka 44 är för stor ryms den ändå på en sida, förminskad, och det visas en notis.
+// Specifikt krav: när vecka 44 inte ryms ska en tydlig varning visas.
 {
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
   await page.route(/^https?:\/\/(?!localhost)/, route => route.abort())
   await page.goto(`${base}/tests/print/harness.html?scenario=vecka44-tung`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(400)
   const warning = await page.locator('.print-fit-warning').count()
-  report('[vecka44-tung] veckan förminskas till en sida och en notis visas', warning === 0 && (await page.locator('.print-fit-notice').count()) === 1)
+  report('[vecka44-tung] tydlig varning om veckan inte ryms', warning === 1)
   await page.close()
 }
 await browser.close()
