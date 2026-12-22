@@ -287,7 +287,8 @@ function normalizeLines(text) {
   return String(text || '')
     .replace(/\r/g, '')
     .split('\n')
-    .map(line => line.replace(/\t+/g, ' ').replace(/\s+/g, ' ').trim())
+    // Tabbar behålls, så att rader kopierade från Excel kan läsas kolumn för kolumn. Övriga blanksteg slås ihop.
+    .map(line => line.replace(/[^\S\t]+/g, ' ').replace(/ *\t */g, '\t').trim())
     .filter(Boolean)
 }
 
@@ -295,6 +296,7 @@ function normalizeLines(text) {
 function distributeUnits(plan, units) {
   if (!units.length) throw new Error('Filen innehåller inga läsbara planeringsmoment.')
   const base = displayWeeks(plan)
+  const existing = Array.isArray(plan.weeksData) ? plan.weeksData : []
   const capacity = Math.max(1,Math.min(10,Number(plan.lessonsPerWeek)||5))
   const groups = []
   let current = null
@@ -306,18 +308,35 @@ function distributeUnits(plan, units) {
     }
     current.units.push(unit)
   }
-  return groups.map((group,index)=>{
-    const template = base[index] || makeWeeks({...plan,startDate:addWeeks(base[0]?.weekStart||plan.startDate,index),weeks:1},1)[0]
+  // Varje grupp hamnar i planens vecka med samma ISO-veckonummer. Saknas veckonumret följer gruppen på föregående.
+  // Får en vecka fler moment än lektionerna rymmer, fortsätter resten i nästa vecka.
+  const buckets = new Map()
+  let cursor = -1
+  for (const group of groups) {
+    const matched = group.week ? base.findIndex(week => calendarWeekNumber(week.weekStart) === group.week) : -1
+    let index = matched >= 0 ? matched : cursor + 1
+    for (const unit of group.units) {
+      while ((buckets.get(index)?.length || 0) >= capacity) index += 1
+      buckets.set(index, [...(buckets.get(index) || []), unit])
+    }
+    cursor = index
+  }
+  const fresh = i => base[i] || makeWeeks({...plan,startDate:addWeeks(base[0]?.weekStart||plan.startDate,i),weeks:1},1)[0]
+  const build = (index, weekUnits) => {
+    const template = fresh(index)
     const lessons = Array.from({length:capacity},(_,i)=>{
-      const unit=group.units[i]
+      const unit=weekUnits[i]
       const previous=template.lessons?.[i]||{}
       return {...previous,name:previous.name||'Lektion '+(i+1),day:previous.day||plan.lessonDays?.[i]||'',
         topics:unit?[{name:unit.topic,description:[unit.chapter&&'Kapitel: '+unit.chapter,unit.details].filter(Boolean).join('\n'),pages:[],assignments:[],links:[],...(unit.originalText?{originalText:unit.originalText}:{})}]:[]}
     })
-    const chapters=[...new Set(group.units.map(u=>u.chapter).filter(Boolean))]
-    return {...template,chapter:chapters.join(' / '),content:group.units.map(u=>[u.chapter,u.topic].filter(Boolean).join(' – ')).join('\n'),
-      items:group.units.map(u=>({text:[u.chapter,u.topic].filter(Boolean).join(' – ')})),lessons}
-  })
+    const chapters=[...new Set(weekUnits.map(u=>u.chapter).filter(Boolean))]
+    return {...template,chapter:chapters.join(' / '),content:weekUnits.map(u=>[u.chapter,u.topic].filter(Boolean).join(' – ')).join('\n'),
+      items:weekUnits.map(u=>({text:[u.chapter,u.topic].filter(Boolean).join(' – ')})),lessons}
+  }
+  // Veckor utan nytt innehåll behålls exakt som de är, så att inget ersätts av misstag.
+  const length = Math.max(base.length, ...[...buckets.keys()].map(i => i + 1))
+  return Array.from({length}, (_, i) => buckets.has(i) ? build(i, buckets.get(i)) : (existing[i] || fresh(i)))
 }
 
 function unitsFromText(text) {
@@ -327,10 +346,26 @@ function unitsFromText(text) {
   const structured=lines.some(raw=>/^(?:lektion|pass)\s*\d+/i.test(raw.replace(/^[-•*]\s*/,'').trim()))
   let chapter='',week=null,last=null
   for (const raw of lines) {
-    const line=raw.replace(/^[-•*]\s*/,'').trim()
+    let line=raw.replace(/^[-•*]\s*/,'').trim()
     if (!line || /^(?:innehållsförteckning|contents|delmoment|kapitel nr)$/i.test(line)) continue
-    const weekMatch=line.match(/^(?:vecka|v\.)\s*(\d{1,2})(?:\s*[-–:]\s*(.*))?$/i)
-    if (weekMatch) {week=Number(weekMatch[1]);if(weekMatch[2])chapter=weekMatch[2];last=null;continue}
+    // Tabbseparerad rad (kopierad från Excel): första kolumnen veckonummer, andra momentet, resten sidor och uppgifter.
+    const cells=line.split('\t').map(cell=>cell.trim())
+    if (cells.length>=2 && /^vecka$/i.test(cells[0])) continue
+    if (cells.length>=2 && /^\d{1,2}$/.test(cells[0]) && cells[1]) {
+      last={week:Number(cells[0]),chapter,topic:cells[1],details:cells.slice(2).filter(Boolean).join(' · ')}
+      units.push(last)
+      continue
+    }
+    // "Vecka 35", "Vecka 35 - Kapitel" eller PDF:ens "Vecka 35 Bråk och": resten efter veckonumret är början på ett moment.
+    const weekMatch=line.match(/^(?:vecka|v\.)\s*(\d{1,2})\b\s*(.*)$/i)
+    if (weekMatch) {
+      week=Number(weekMatch[1]); last=null
+      const rest=weekMatch[2].trim()
+      if (!rest) continue
+      const chapterPart=rest.match(/^[-–:]\s*(.*)$/)
+      if (chapterPart) {if(chapterPart[1])chapter=chapterPart[1];continue}
+      line=rest
+    }
     const chapterMatch=line.match(/^(?:kapitel|chapter)\s*\d*\s*[:.\-–]?\s*(.+)$/i)
     if(chapterMatch){chapter=chapterMatch[1].trim();last=null;continue}
     const lessonMatch=line.match(/^(?:lektion|pass)\s*\d+\s*[-–:.]?\s*(.*)$/i)
@@ -345,6 +380,8 @@ function unitsFromText(text) {
       continue
     }
     if (/^#{1,3}\s*/.test(line)){chapter=line.replace(/^#+\s*/,'');last=null;continue}
+    // Radbrytning i PDF: en rad som börjar med gemen fortsätter föregående moment.
+    if (last && !structured && /^[a-zåäöé]/.test(line)) { last.topic=[last.topic,line].join(' '); continue }
     last={week,chapter,topic:line,details:''}
     units.push(last)
   }
@@ -2558,14 +2595,15 @@ const addNewTeacherWeek = () => setPlan(p => {
   }
   // Förhandsgranskning av import. Veckor och lektioner skrivs bara över när användaren väljer Använd import.
   function importPreview() {
-    const weeksWithContent = (pendingImport.weeksData || []).filter(week => week && (String(week.content || '').trim() || week.lessons?.length)).length
+    const existingWeeks = plan.weeksData || []
+    const changedWeeks = (pendingImport.weeksData || []).map((week, i) => ({ week, i })).filter(({ week, i }) => week !== existingWeeks[i])
     return <section className="card import-preview" aria-live="polite">
       <h3>Förhandsgranska: {pendingImport.source}</h3>
-      <p>Inget har ändrats ännu. Kontrollera innehållet. {weeksWithContent} av {(pendingImport.weeksData || []).length} veckor får innehåll.</p>
+      <p>Inget har ändrats ännu. Kontrollera innehållet. {changedWeeks.length} veckor får nytt innehåll.</p>
       <ImportSplitSuggestions pendingImport={pendingImport} onDecide={decideImportSplit} />
-      {(pendingImport.weeksData || []).slice(0, 5).map((week, i) => <div key={i}><strong>Vecka {week.weekNumber}</strong><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 120, overflow: 'auto' }}>{week.content || '(Tom vecka)'}</pre></div>)}
+      {changedWeeks.slice(0, 5).map(({ week, i }) => <div key={i}><strong>Vecka {week.weekNumber}</strong><pre style={{ whiteSpace: 'pre-wrap', maxHeight: 120, overflow: 'auto' }}>{week.content || '(Tom vecka)'}</pre></div>)}
       <div className="button-row">
-        <button type="button" className="primary" onClick={() => { if (pendingImport.planId !== selectedId) return setStatus('Förhandsgranskningen hör till en annan planering och används inte här.'); const imported = pendingImport.weeksData || []; const existing = plan.weeksData || []; const filled = existing.slice(0, imported.length).map((week, i) => ({ week, i })).filter(({ week, i }) => hasWeekWork(week, i)); if (filled.length && !window.confirm(`Importen ersätter innehållet i ${filled.length} ifyllda ${filled.length === 1 ? 'vecka' : 'veckor'}: ${filled.map(({ week, i }) => 'vecka ' + (week.weekNumber ?? i + 1)).join(', ')}. Övriga veckor behålls. Vill du fortsätta?`)) return; const merged = [...imported, ...existing.slice(imported.length)]; setPlan(p => ({ ...p, weeksData: merged, weeks: merged.length })); setPendingImport(null); setStatus('Importen är inlagd i planeringen. Veckor som importen inte berörde finns kvar. Ändringarna sparas automatiskt.') }}>Använd import</button>
+        <button type="button" className="primary" onClick={() => { if (pendingImport.planId !== selectedId) return setStatus('Förhandsgranskningen hör till en annan planering och används inte här.'); const imported = pendingImport.weeksData || []; const existing = plan.weeksData || []; const changed = imported.map((week, i) => ({ week, i })).filter(({ week, i }) => week !== existing[i]); const filled = changed.filter(({ i }) => hasWeekWork(existing[i], i)); if (filled.length && !window.confirm(`Importen ersätter innehållet i ${filled.length} ifyllda ${filled.length === 1 ? 'vecka' : 'veckor'}: ${filled.map(({ i }) => 'vecka ' + (existing[i]?.weekNumber ?? i + 1)).join(', ')}. Övriga veckor behålls. Vill du fortsätta?`)) return; const merged = imported.length >= existing.length ? imported : [...imported, ...existing.slice(imported.length)]; setPlan(p => ({ ...p, weeksData: merged, weeks: merged.length })); setPendingImport(null); setStatus('Importen är inlagd i planeringen. Veckor som importen inte berörde finns kvar. Ändringarna sparas automatiskt.') }}>Använd import</button>
         <button type="button" className="secondary" onClick={() => { setPendingImport(null); setStatus('Importen avbröts. Veckorna är oförändrade.') }}>Avbryt</button>
       </div>
     </section>
