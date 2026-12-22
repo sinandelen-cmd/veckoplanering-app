@@ -606,9 +606,16 @@ function classifyPlanRow(row) {
   return { school, subject, course: courseName || title, archived: Boolean(data.archived), textbook: String(data.textbook || '').trim() }
 }
 // En kurs i Mina planeringar. Ett klick visar kursens läromedel som undergren.
+// Varje klass/kurs får en egen färg, stabilt utifrån namnet, så att kurserna i ett ämne går att skilja åt.
+const PLAN_TREE_COLORS = ['#c0392b', '#2471a3', '#1e8449', '#7d3c98', '#b9770e', '#117a65', '#a04000', '#2e4053']
+function planTreeColor(text) {
+  let hash = 0
+  for (const char of String(text || '')) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+  return PLAN_TREE_COLORS[hash % PLAN_TREE_COLORS.length]
+}
 function PlanTreeCourse({ title, textbook }) {
   const [open, setOpen] = useState(false)
-  return <li>
+  return <li style={{ '--course-color': planTreeColor(title) }}>
     <button type="button" className="plan-tree-course-name" aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>
     {open && <ul className="plan-tree-books">{textbook ? <li className="plan-tree-book">{textbook}</li> : <li className="muted">Inget läromedel valt</li>}</ul>}
   </li>
