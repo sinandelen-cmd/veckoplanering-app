@@ -94,6 +94,9 @@ h3 { margin: 8px 0; color: var(--green-900); }
 .resource-chip.pdf { background: #fff0f0; color: #9d3434; }
 .resource-chip.word { background: #eaf2ff; color: #285b9d; }
 .resource-chip.excel { background: #e9f6ed; color: #226744; }
+.resource-chip.slides { background: #fff8e1; color: #7a5b00; }
+.resource-chip.gdoc { background: #eaf2ff; color: #285b9d; }
+.resource-chip.gsheet { background: #e8f5ee; color: #1e6b43; }
 .resource-icon { display: inline-grid; place-items: center; width: 24px; height: 23px; border-radius: 5px; background: currentColor; font-size: 0; }
 .resource-icon::first-letter { font-size: 0; }
 .resource-chip .resource-icon { background: rgba(255,255,255,.7); color: inherit; font-size: 12px; font-weight: 900; }

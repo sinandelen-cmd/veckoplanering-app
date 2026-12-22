@@ -217,6 +217,189 @@
 #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell {
   flex: 0 0 auto !important;
   height: auto !important;
-  min-height: 58px !important;
+  min-height: 36px !important;
   max-height: none !important;
+}
+
+/* Planeringsträd på startsidan: Grundskola till vänster, Gymnasiet till höger, ämnen och kurser under. */
+.plan-tree { margin-top: 12px; }
+.plan-tree-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.plan-tree-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.plan-tree-col + .plan-tree-col { margin-top: 0; }
+.plan-tree-school { text-align: left; border: 2px solid #8a6b3f; border-radius: 12px; background: #fffaf0; padding: 12px 16px; font-size: 20px; font-weight: 700; color: #5b4324; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.plan-tree-gym .plan-tree-school { border-color: #2f5d7c; background: #f2f7fb; color: #1f4a66; }
+.plan-tree-subject { margin-left: 18px; padding-left: 14px; border-left: 2px solid #c9d1da; display: flex; flex-direction: column; gap: 6px; }
+.plan-tree-subject-name { text-align: left; border: 1px solid #c9d1da; border-radius: 10px; background: #ffffff; padding: 10px 14px; font-size: 17px; font-weight: 700; color: #1e2d3d; cursor: pointer; }
+.plan-tree-courses { list-style: none; margin: 0 0 0 16px; padding: 0 0 0 12px; border-left: 2px dotted #c9d1da; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: #5b6673; }
+.plan-tree-courses li { padding: 4px 8px; background: #f5f7fa; border-radius: 6px; }
+@media (max-width: 760px) {
+  .plan-tree-columns { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .plan-tree-school { font-size: 18px; }
+}
+
+/* Datumfältet för veckans måndag i grundplaneringen. */
+.grund-week-date { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #5b6673; }
+.grund-week-date input { font: inherit; padding: 6px 8px; border: 1px solid #cbd5dc; border-radius: 8px; background: #fff; }
+
+/* Höjd och bredd i tvåveckors- och alla-veckor-vyn: moment, sida och uppgift växer och krymper med innehållet.
+   Sida- och uppgiftskolumnerna har alltid samma bredd, och de står i samma höjd i varje lektion. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid {
+  grid-template-columns: minmax(0, 1fr) max-content max-content !important;
+  align-items: stretch !important;
+}
+
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name {
+  align-self: start !important;
+  min-height: 0 !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name textarea {
+  min-height: 0 !important;
+  height: auto !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name > * {
+  min-height: 0 !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid:not(.teacher-print-host .topic-grid) > .topic-name .moment-inner-actions > * {
+  min-height: 0 !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column {
+  min-width: 0 !important;
+  padding: 8px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name .topic-name-display {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 6px 10px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell {
+  margin-bottom: 4px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell span {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  padding: 6px 8px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column > .topic-cell input {
+  height: auto !important;
+  min-height: 34px !important;
+}
+
+/* Utskrift från grundplaneringen: bara veckopappren skrivs ut, ett A4-papper per vecka, som på skärmen. */
+@media print {
+  @page { size: A4 portrait; margin: 9mm; }
+  body.print-grund-sheets * { visibility: hidden !important; }
+  body.print-grund-sheets .class-real-two-weeks-grid,
+  body.print-grund-sheets .class-real-two-weeks-grid * { visibility: visible !important; }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid {
+    position: absolute !important; left: 0 !important; top: 0 !important;
+    width: 190mm !important; display: block !important; max-width: none !important;
+    grid-template-columns: none !important;
+  }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid > .paper-sheet {
+    width: 190mm !important; max-width: 190mm !important; display: block !important;
+  }
+  body.print-grund-sheets #lararvy .class-real-two-weeks-grid .paper-sheet {
+    margin: 0 !important;
+    box-shadow: none !important; border: none !important; padding: 0 !important;
+    break-after: page !important; page-break-after: always !important; break-inside: auto !important;
+  }
+  body.print-grund-sheets .paper-sheet:last-child { break-after: auto !important; page-break-after: auto !important; }
+  body.print-grund-sheets .paper-sheet > strong,
+  body.print-grund-sheets .paper-sheet button,
+  body.print-grund-sheets .paper-sheet .grund-week-date,
+  body.print-grund-sheets .paper-sheet .paper-page-count { display: none !important; }
+}
+
+/* Plus-knappen sitter nu på samma rad som det sista fältet i sida/uppgift */
+#lararvy .class-real-two-weeks-grid .topic-cell > .topic-corner-add.lesson-bare-icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+}
+
+/* Texten i moment, sida och uppgift är alltid storlek 12 i tvåveckors- och alla-veckor-vyn. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name .topic-name-display,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell textarea,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell input,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column .topic-cell span {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+/* Det finns alltid 2 cm under momentfältet i tvåveckorsvyn, så att länkarna får plats. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links {
+  min-height: 2cm !important;
+}
+
+/* Länk-ikonen (🔗) ligger på samma rad som länkens penna i tvåveckorsvyn. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px 6px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  align-self: center !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link,
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  width: auto !important;
+  flex: 0 0 auto !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  display: inline-flex !important;
+}
+
+/* Länk-ikonen ligger längst till höger på raden, efter länkens penna. */
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .topic-link {
+  flex: 1 1 auto !important;
+  justify-content: space-between !important;
+}
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name > .moment-inner-links > .lesson-bare-link {
+  margin-left: auto !important;
+}
+
+/* Visa alla veckor: pilarna och veckan ligger i mitten av sidan, med pilarna ovanför veckan. */
+.teacher-months-all-weeks > .teacher-week-navigation {
+  justify-content: center !important;
+}
+.teacher-months-all-weeks .class-real-two-weeks-grid.class-real-stack {
+  justify-items: center;
+}
+.teacher-months-all-weeks .class-real-two-weeks-grid.class-real-stack > .paper-sheet {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.teacher-months-all-weeks > .teacher-week-navigation > .teacher-week-global-actions {
+  margin-left: 0 !important;
+}
+
+/* Grundplaneringens papper är alltid A4 (210 × 297), oavsett skärmens proportioner. Innehållet förminskas i stället för att papperet växer. */
+#lararvy .class-real-two-weeks-grid .paper-sheet,
+.teacher-months .class-real-two-weeks-grid .paper-sheet {
+  aspect-ratio: 210 / 297 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Smala skärmar (telefon, liten surfplatta): en vecka i taget i full bredd, så att A4-papperet blir läsbart. */
+@media (max-width: 760px) {
+  #lararvy .class-real-two-weeks-grid.class-real-two-weeks-grid:not(.class-real-stack),
+  #lararvy .class-real-two-weeks .class-real-two-weeks-grid.class-real-two-weeks-grid:not(.class-real-stack) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }

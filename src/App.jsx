@@ -694,7 +694,7 @@ function sanitizeForStudents(plan) {
 
 function ResourceIcon({ kind, fallback }) {
   if (kind === 'youtube') return <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="M10 8l6 4-6 4z" fill="white"/></svg>
-  const types = { pdf: ['#E5252A', 'PDF'], pptx: ['#D24726', 'P'], word: ['#185ABD', 'W'], excel: ['#107C41', 'X'], file: ['#4285F4', '↗'], link: ['#2563EB', '↗'] }
+  const types = { pdf: ['#E5252A', 'PDF'], pptx: ['#D24726', 'P'], word: ['#185ABD', 'W'], excel: ['#107C41', 'X'], slides: ['#F4B400', 'G'], gdoc: ['#4285F4', 'G'], gsheet: ['#0F9D58', 'G'], file: ['#4285F4', '↗'], link: ['#2563EB', '↗'] }
   const [color, label] = types[kind] || ['#2563EB', fallback || '↗']
   return <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M5 1h9l6 6v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill={color}/><path d="M14 1v6h6" fill="white" opacity=".65"/><text x="11.5" y="17" textAnchor="middle" fontSize={label.length > 1 ? 6 : 12} fontWeight="bold" fill="white">{label}</text></svg>
 }
@@ -711,6 +711,9 @@ function resourceInfo(url) {
     if (/\.(pdf)(?:$)/i.test(path)) return { label: 'PDF', icon: 'PDF', kind: 'pdf' }
     if (/\.(docx?)(?:$)/i.test(path)) return { label: 'Word', icon: 'W', kind: 'word' }
     if (/\.(xlsx?)(?:$)/i.test(path)) return { label: 'Excel', icon: 'X', kind: 'excel' }
+    if (host === 'docs.google.com' && path.startsWith('/presentation/')) return { label: 'Google Slides', icon: 'G', kind: 'slides' }
+    if (host === 'docs.google.com' && path.startsWith('/document/')) return { label: 'Google Docs', icon: 'G', kind: 'gdoc' }
+    if (host === 'docs.google.com' && path.startsWith('/spreadsheets/')) return { label: 'Google Sheets', icon: 'G', kind: 'gsheet' }
     if (host === 'drive.google.com' || host.endsWith('.onedrive.com') || host.endsWith('.sharepoint.com')) return { label: 'Fil', icon: '↗', kind: 'file' }
     return { label: 'Länk', icon: '↗', kind: 'link' }
   } catch { return null }
@@ -1222,23 +1225,85 @@ function ScaledWeek({ children, fitHeight = false }) {
 
 // Grundplanering i samma layout som klassvyn: två veckor bredvid varandra, eller en vecka i taget med "Visa alla veckor".
 // Alla lektioner i veckan visas. Redigering av lektionerna går via LessonDetails. Kapitel, rubrik och övrigt redigeras i "Öppna hela veckan".
-function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen }) {
+// Ett veckopapper i tvåveckorsvyn: ett A4-papper (210 × 297 mm) på skärmen, med samma kompakta stil som veckokortet.
+// Papperet växer om veckan är längre än en sida. Sidantalet visas, och ingen text klipps.
+const GRUND_SHEET_RATIO = 297 / 210
+function GrundWeekSheet({ number, dataWeek, children }) {
+  const sheetRef = useRef(null)
+  const [pageCount, setPageCount] = useState(1)
+  const [shrunk, setShrunk] = useState(false)
+  useEffect(() => {
+    const el = sheetRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    // Mäter bara veckan (inte kontrollerna ovanför), i samma skala som papperet.
+    const update = () => {
+      const week = el.querySelector('.calendar-inline-week')
+      if (!week) return
+      const box = week.getBoundingClientRect()
+      if (!box.height) return
+      // Papperet har alltid A4-proportionen, oavsett skärm. Veckan förminskas (samma proportioner) tills den ryms i papperet.
+      const current = Number(week.dataset.fitScale || 1)
+      const cs = getComputedStyle(el)
+      const sheetRect = el.getBoundingClientRect()
+      const label = el.querySelector('.paper-page-count')
+      const labelH = label ? label.getBoundingClientRect().height + 8 : 0
+      // Papperets höjd minus allt ovanför veckan (knappar, datum), padding och sidräknaren.
+      const topOffset = box.top - sheetRect.top
+      const available = el.clientWidth * GRUND_SHEET_RATIO - topOffset - labelH - parseFloat(cs.paddingBottom)
+      const naturalH = box.height / current
+      const fit = Math.min(1, Math.max(0.35, available / naturalH))
+      const zoom = fit >= 1 ? 1 : Math.round(fit * 1000) / 1000
+      if (zoom !== current) {
+        week.style.transform = zoom === 1 ? '' : `scale(${zoom})`
+        week.style.transformOrigin = 'top center'
+        week.dataset.fitScale = String(zoom)
+      }
+      setShrunk(zoom < 1)
+      setPageCount(1)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    const week = el.querySelector('.calendar-inline-week')
+    if (week) observer.observe(week)
+    // Mäter om när layouten har satt sig (typsnitt, bilder), så att veckan inte sticker ut under papperet.
+    const late = requestAnimationFrame(update)
+    const timer = setTimeout(update, 400)
+    return () => { observer.disconnect(); cancelAnimationFrame(late); clearTimeout(timer) }
+  }, [])
+  return <div ref={sheetRef} className="class-real-week-column week-card teacher-collapsible-week paper-sheet" data-week={dataWeek}>
+    {children}
+    <div className="paper-page-count" aria-live="polite">{shrunk ? 'Vid utskrift: 1 A4-sida (förminskad för att få plats)' : pageCount > 1 ? `Vid utskrift: ${pageCount} A4-sidor` : 'Vid utskrift: 1 A4-sida'}</div>
+  </div>
+}
+
+function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen, onShiftWeeks }) {
   const currentStart = mondayOf(new Date())
-  return <div className={'class-real-two-weeks-grid'+(showAll?' class-real-stack':'')} style={{'--class-week-columns':showAll?1:2}}>
+  // På smala skärmar (telefon) ligger en vecka i taget, så att A4-papperet blir läsbart.
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 760px)').matches : false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const media = window.matchMedia('(max-width: 760px)')
+    const update = () => setNarrow(media.matches)
+    media.addEventListener?.('change', update)
+    return () => media.removeEventListener?.('change', update)
+  }, [])
+  return <div className={'class-real-two-weeks-grid'+(showAll||narrow?' class-real-stack':'')} style={{'--class-week-columns':showAll||narrow?1:2}}>
     {items.map(({ week, index }) => {
       const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
-      return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
+      return <GrundWeekSheet key={`${week.weekStart || week.weekNumber}-${index}`} dataWeek={number}>
         <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
-        <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+        <div className="class-week-fast-preview" style={{background:'transparent',border:'none',borderRadius:0,padding:0,display:'flex',flexDirection:'column',gap:10,minHeight:0}}>
           <button type="button" className="secondary" onClick={() => onOpen(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
-          <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
+          {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
+          <ScaledWeek fitHeight={false}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
             <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
             {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
             <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff', resize: 'vertical' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
             <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
           </article></ScaledWeek>
         </div>
-      </div>
+      </GrundWeekSheet>
     })}
   </div>
 }
@@ -1677,6 +1742,9 @@ function TeacherApp({ session, isAdmin = false, adminOpen = false, onToggleAdmin
   const [teacherTab, setTeacherTab] = useState("bibliotek")
   // Startläget är tvåveckorsvyn (två papper bredvid varandra). "Visa alla veckor" väljs av användaren.
   const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(false)
+  // Visa alla veckor: en vecka i taget. Passerade veckor följer bara med när de väljs manuellt (Visa klara veckor).
+  const [allWeeksMode, setAllWeeksMode] = useState(false)
+  const [allWeekKey, setAllWeekKey] = useState(null)
   const [allWeekContentsOpen, setAllWeekContentsOpen] = useState(true)
   const [weekContentOverrides, setWeekContentOverrides] = useState({})
 
@@ -1952,6 +2020,9 @@ const addNewTeacherWeek = () => setPlan(p => {
   // Två veckor i taget. Pilarna flyttar två veckor. Vid udda antal visas sista veckan ensam, aldrig en tredje.
   const windowStart = Math.max(0, Math.min(teacherWindowStart ?? defaultWindowFirst, Math.max(0, chronologicalTeacherWeeks.length - 1)))
   const defaultTeacherWindow = chronologicalTeacherWeeks.slice(windowStart, windowStart + 2)
+  const allWeekList = showPastTeacherWeeks ? chronologicalTeacherWeeks : upcomingTeacherWeeks
+  const allWeekPositionFound = allWeekList.findIndex(({week}) => (week.weekStart || String(week.weekNumber)) === allWeekKey)
+  const allWeekPosition = allWeekPositionFound >= 0 ? allWeekPositionFound : 0
   // Tvåveckorsläget med bara en vecka kvar i planen: visa ett tydligt platshållarpapper i stället för en tom grå yta.
   // Platshållaren skapar ingen vecka. Det krävs ett klick på knappen.
   const missingNextWeek = !showPastTeacherWeeks && !focusedTeacherWeek && defaultTeacherWindow.length === 1 && windowStart + 2 > chronologicalTeacherWeeks.length
@@ -2064,6 +2135,49 @@ const addNewTeacherWeek = () => setPlan(p => {
       return {...previous,weeks:weeksData.length,weeksData}
     })
     setStatus('Tom vecka infogad. Efterföljande veckor har flyttats framåt.')
+  }
+
+  // Flyttar veckan på index till ett nytt datum och alla senare veckor med samma antal veckor. Lektionsdatumen följer veckans måndag.
+  // Byter läsår på samma planering: alla veckor flyttas till det nya läsåret, samma antal veckor, och innehållet finns kvar.
+  function changeSchoolYear(schoolYear) {
+    setPlan(previous => {
+      const existing = displayWeeks(previous)
+      const dated = existing.filter(week => week.weekStart).map(week => week.weekStart).sort()
+      if (!dated.length || !schoolYear) return { ...previous, schoolYear }
+      // Förskjutningen räknas från läsårets startvecka (vecka 33) i det gamla läsåret till startveckan i det nya.
+      const oldStart = schoolStartDate(previous.schoolYear, dated[0])
+      const newStart = schoolStartDate(schoolYear, oldStart)
+      const weeksMoved = Math.round((new Date(newStart + 'T12:00:00') - new Date(oldStart + 'T12:00:00')) / (7 * 86400000))
+      const weeksData = existing.map(week => {
+        if (!week.weekStart) return week
+        const weekStart = addWeeks(week.weekStart, weeksMoved)
+        const weekNumber = calendarWeekNumber(weekStart)
+        return { ...week, weekStart, weekNumber, title: !week.title || /^Vecka\s+\d+$/i.test(week.title) ? 'Vecka ' + weekNumber : week.title }
+      })
+      // Lov och studiedagar flyttas med samma antal veckor. De markeras som ej kontrollerade, eftersom datumen måste kontrolleras mot kommunens beslut.
+      const schoolClosures = (previous.schoolClosures || []).map(item => (validSchoolClosure(item) ? { ...item, startDate: addWeeks(item.startDate, weeksMoved), endDate: addWeeks(item.endDate, weeksMoved), verified: false } : item))
+      return { ...previous, schoolYear, weeksData, schoolClosures }
+    })
+    setStatus('Läsåret är bytt. Alla veckor och innehållet finns kvar, och datumen har flyttats till det nya läsåret.')
+  }
+
+  function shiftWeeksFrom(index, newDate) {
+    const newMonday = mondayOf(newDate + 'T12:00:00')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newMonday || '')) return
+    setPlan(previous => {
+      const existing = displayWeeks(previous)
+      const current = existing[index]
+      if (!current?.weekStart || current.weekStart === newMonday) return previous
+      const weeksMoved = Math.round((new Date(newMonday + 'T12:00:00') - new Date(current.weekStart + 'T12:00:00')) / (7 * 86400000))
+      const weeksData = existing.map((week, i) => {
+        if (i < index || !week.weekStart) return week
+        const weekStart = addWeeks(week.weekStart, weeksMoved)
+        const weekNumber = calendarWeekNumber(weekStart)
+        return { ...week, weekStart, weekNumber, title: !week.title || /^Vecka\s+\d+$/i.test(week.title) ? 'Vecka ' + weekNumber : week.title }
+      })
+      return { ...previous, weeksData }
+    })
+    setStatus('Veckan och alla senare veckor har flyttats samma antal veckor. Inget har tagits bort.')
   }
 
   function updateWeek(index, changes) {
@@ -2497,13 +2611,22 @@ const addNewTeacherWeek = () => setPlan(p => {
         const subjects = entries.filter(item => item.school === school && inView(item) && matches(item))
         return { school, subjects, courses: subjects.reduce((sum, item) => sum + coursesOf(item).length, 0) }
       })
+      const renderSchoolTree = ({ school, subjects, courses }) => <div key={school} className={`plan-tree-col${school === 'Gymnasiet' ? ' plan-tree-gym' : ''}`}>
+        <button type="button" className="library-folder plan-tree-school" onClick={() => navigateLibrary(school, '')}>{school}<small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small></button>
+        {subjects.map(item => <div key={item.key} className="plan-tree-subject">
+          <button type="button" className="library-folder plan-tree-subject-name" onClick={() => navigateLibrary(item.school, item.key)}>{item.subject}{item.archived ? ' · arkiverat' : ''}</button>
+          <ul className="plan-tree-courses">{coursesOf(item).map(course => <li key={course.row.id}>{course.row.title || course.info.course}</li>)}</ul>
+        </div>)}
+        {!subjects.length && <p className="muted">{showArchive ? 'Inga arkiverade ämnen.' : 'Inga ämnen än.'}</p>}
+      </div>
+      const treeSchools = schoolCounts.filter(({ school }) => school !== 'Övriga planeringar')
+      const otherSchools = schoolCounts.filter(({ school, subjects }) => school === 'Övriga planeringar' && subjects.length)
       return <section className="card library-card" id="mina-arsplaneringar">
         {toolbar}
         <h2 className="library-title">{showArchive ? 'Arkiv' : 'Mina planeringar'}</h2>
-        <div className="library-list">
-          {schoolCounts.map(({ school, subjects, courses }) => <button key={school} type="button" className="library-folder" onClick={() => navigateLibrary(school, '')}>
-            <span>📁 {school}</span><small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small>
-          </button>)}
+        <div className="plan-tree">
+          {treeSchools.length > 0 && <div className="plan-tree-columns">{treeSchools.map(renderSchoolTree)}</div>}
+          {otherSchools.map(renderSchoolTree)}
         </div>
         {!schoolCounts.length && <p className="muted">Skolformerna är dolda i inställningen ⚙ Visa skolformer.</p>}
         {!showArchive && <p className="muted library-note">Ämnen skapas med ＋ Nytt ämne. Kurser skapas inne i ämnet.</p>}
@@ -3348,14 +3471,14 @@ const addNewTeacherWeek = () => setPlan(p => {
         
         {focusedTeacherWeek && <button type="button" className="teacher-close-week" aria-label="Stäng veckan och visa fyra veckor" title="Stäng veckan" onClick={() => {setFocusedTeacherWeek(null);setFocusedTeacherLesson(null);setTeacherWeekOverview(false)}}><PlanningActionIcon name="x" /> Stäng</button>}
 
-        <button type="button" aria-label="Föregående vecka" onClick={() => { if (!focusedTeacherWeek) { setTeacherWindowStart(Math.max(0, windowStart - 2)); return } const i = weeks.findIndex(w => String(w.weekStart || w.weekNumber) === focusedTeacherWeek); const next = weeks[Math.max(0, i < 0 ? 0 : i - 1)]; if (next) setFocusedTeacherWeek(String(next.weekStart || next.weekNumber)) }}>◀</button>
+        <button type="button" aria-label="Föregående vecka" onClick={() => { if (!focusedTeacherWeek && allWeeksMode) { const prev = allWeekList[Math.max(0, allWeekPosition - 1)]; if (prev) setAllWeekKey(prev.week.weekStart || String(prev.week.weekNumber)); return } if (!focusedTeacherWeek) { setTeacherWindowStart(Math.max(0, windowStart - 2)); return } const i = weeks.findIndex(w => String(w.weekStart || w.weekNumber) === focusedTeacherWeek); const next = weeks[Math.max(0, i < 0 ? 0 : i - 1)]; if (next) setFocusedTeacherWeek(String(next.weekStart || next.weekNumber)) }}>◀</button>
         {[-1, 0, 1].map(offset => { const i = weeks.findIndex(w => String(w.weekStart || w.weekNumber) === focusedTeacherWeek); const todayIndex = weeks.findIndex(w => w.weekStart === mondayOf(new Date())); const center = i >= 0 ? i : (todayIndex >= 0 ? todayIndex : 0); const w = weeks[center + offset]; return <button type="button" key={offset} className={offset === 0 ? 'current' : 'adjacent'} disabled={!w} onClick={() => w && setFocusedTeacherWeek(String(w.weekStart || w.weekNumber))}>{w ? `Vecka ${calendarWeekNumber(w.weekStart) ?? w.weekNumber}` : '–'}</button> })}
-        <button type="button" aria-label="Nästa vecka" onClick={() => { if (!focusedTeacherWeek) { setTeacherWindowStart(Math.min(Math.max(0, chronologicalTeacherWeeks.length - 1), windowStart + 2)); return } const i = weeks.findIndex(w => String(w.weekStart || w.weekNumber) === focusedTeacherWeek); const next = weeks[Math.min(weeks.length - 1, i < 0 ? 0 : i + 1)]; if (next) setFocusedTeacherWeek(String(next.weekStart || next.weekNumber)) }}>▶</button>
+        <button type="button" aria-label="Nästa vecka" onClick={() => { if (!focusedTeacherWeek && allWeeksMode) { const next = allWeekList[Math.min(allWeekList.length - 1, allWeekPosition + 1)]; if (next) setAllWeekKey(next.week.weekStart || String(next.week.weekNumber)); return } if (!focusedTeacherWeek) { setTeacherWindowStart(Math.min(Math.max(0, chronologicalTeacherWeeks.length - 1), windowStart + 2)); return } const i = weeks.findIndex(w => String(w.weekStart || w.weekNumber) === focusedTeacherWeek); const next = weeks[Math.min(weeks.length - 1, i < 0 ? 0 : i + 1)]; if (next) setFocusedTeacherWeek(String(next.weekStart || next.weekNumber)) }}>▶</button>
         
         <div className="teacher-week-global-actions" role="group" aria-label="Visa och dölj veckor och deras innehåll">
         <button type="button" className="secondary teacher-add-week-button" disabled={busy || chronologicalTeacherWeeks.length >= 52 || chronologicalTeacherWeeks.length === 0} onClick={() => insertBlankWeekAfter(Math.max(...chronologicalTeacherWeeks.map(item => item.index)))}>＋ Lägg till vecka</button>
         {(showPastTeacherWeeks || focusedTeacherWeek) && <button type="button" className="teacher-all-content-toggle" aria-expanded={teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen)} title="Visa eller dölj innehållet i alla veckor utan att dölja veckorna" onClick={() => { const allOpen = teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen); setAllWeekContentsOpen(!allOpen); setWeekContentOverrides({}) }}><span aria-hidden="true">{teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen) ? "▴" : "▾"}</span> {teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen) ? "Dölj allt innehåll" : "Visa allt innehåll"}</button>}
-        <button type="button" className="teacher-all-weeks-inline-toggle" aria-expanded={showPastTeacherWeeks} title={showPastTeacherWeeks ? "Dölj alla veckor och återgå till veckoväljaren" : "Visa alla veckor i en sammanhängande vy"} onClick={() => { setFocusedTeacherWeek(null); setFocusedTeacherLesson(null); setTeacherWeekOverview(false); setWeekContentOverrides({}); setShowPastTeacherWeeks(current => !current) }}><span aria-hidden="true">{showPastTeacherWeeks ? "✕" : "▦"}</span> {showPastTeacherWeeks ? "Dölj alla veckor" : "Visa alla veckor"}</button>
+        <button type="button" className="teacher-all-weeks-inline-toggle" aria-expanded={allWeeksMode} title={allWeeksMode ? "Dölj alla veckor och återgå till veckoväljaren" : "Visa alla veckor en vecka i taget"} onClick={() => { setFocusedTeacherLesson(null); setTeacherWeekOverview(false); setWeekContentOverrides({}); setAllWeeksMode(current => { if (!current) { const today = mondayOf(new Date()); const at = allWeekList.find(({week}) => week.weekStart && week.weekStart >= today) || allWeekList[0]; if (at) setAllWeekKey(at.week.weekStart || String(at.week.weekNumber)); setFocusedTeacherWeek(null) } else { setShowPastTeacherWeeks(false) } return !current }) }}><span aria-hidden="true">{allWeeksMode ? "✕" : "▦"}</span> {allWeeksMode ? "Dölj alla veckor" : "Visa alla veckor"}</button>
         </div>
       </nav>
       {focusedTeacherWeek && createPortal(<div className="class-full-week-backdrop" role="presentation" style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(22,35,45,.45)',display:'flex',alignItems:'center',justifyContent:'center',padding:8}}>
@@ -3385,7 +3508,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         <details className="course-more-settings">
         <summary>Fler inställningar</summary>
         <div className="form-grid" style={{marginTop:10}}>
-          <label>Läsår<SchoolYearPicker value={plan.schoolYear || ''} onChange={schoolYear => setPlan(p => ({ ...p, schoolYear }))} /></label>
+          <label>Läsår<SchoolYearPicker value={plan.schoolYear || ''} onChange={schoolYear => changeSchoolYear(schoolYear)} /></label>
           <label>Lärobok (valfritt)<input list="course-textbook-choices" value={plan.textbook || ''} onChange={event => setPlan(p => ({ ...p, textbook: event.target.value }))} placeholder="Skriv eller välj en lärobok" /></label>
           <datalist id="course-textbook-choices">{booksForSubject(plan.schoolForm === 'Grundskola' ? 'Grundskola' : 'Gymnasiet', plan.subject || '').map(book => <option key={book.title} value={book.title} />)}</datalist>
           {plan.schoolForm === 'Grundskola' && <label>Årskurs<select value={plan.grade || ''} onChange={event => setPlan(p => ({ ...p, grade: event.target.value }))}><option value="">Välj årskurs</option>{Array.from({ length: 9 }, (_, i) => <option key={i + 1} value={'Årskurs ' + (i + 1)}>Årskurs {i + 1}</option>)}</select></label>}
@@ -3394,8 +3517,8 @@ const addNewTeacherWeek = () => setPlan(p => {
         </div>
         </details>
 </details>}
-      <div className={`teacher-months ${focusedTeacherWeek ? "teacher-months-focused" : ""} ${focusedTeacherWeek && teacherWeekOverview ? "teacher-months-overview-hidden" : ""} ${showPastTeacherWeeks && !focusedTeacherWeek ? "teacher-months-all-weeks" : ""} `}>
-        {!focusedTeacherWeek ? <GrundWeekGrid items={[...(showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)].sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || ''))} showAll={showPastTeacherWeeks} plan={plan} entryType={plan.entryType || 'lektion'} onUpdateWeek={updateWeek} onOpen={weekKey => setFocusedTeacherWeek(weekKey)} /> : Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
+      <div className={`teacher-months ${focusedTeacherWeek ? "teacher-months-focused" : ""} ${focusedTeacherWeek && teacherWeekOverview ? "teacher-months-overview-hidden" : ""} ${allWeeksMode && !focusedTeacherWeek ? "teacher-months-all-weeks" : ""} `}>
+        {!focusedTeacherWeek ? <GrundWeekGrid items={allWeeksMode ? (allWeekList[allWeekPosition] ? [allWeekList[allWeekPosition]] : []) : [...(showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)].sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || ''))} showAll={allWeeksMode || showPastTeacherWeeks} plan={plan} entryType={plan.entryType || 'lektion'} onUpdateWeek={updateWeek} onShiftWeeks={shiftWeeksFrom} onOpen={weekKey => setFocusedTeacherWeek(weekKey)} /> : Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
           // I tvåveckorsvyn ligger de två veckorna i en och samma grid, även om de tillhör olika kapitel.
           // Annars hamnar den andra veckan under den första i stället för bredvid den.
           const chapterName = weekChapterName(item.week)
@@ -3453,6 +3576,28 @@ const addNewTeacherWeek = () => setPlan(p => {
         </div>
       </form>
     </section>}
+    <details className="card optional-planning-section" aria-label="Skollov och studiedagar"><summary><strong>Skollov och studiedagar</strong><span>Lägg till lov och studiedagar vid behov</span></summary><div className="optional-planning-content">
+      <h3>Skollov och studiedagar</h3>
+      <p>Lägg själv till lov, studiedagar, röda dagar och nationella prov vid behov. Inget läggs in automatiskt.</p>
+      {(plan.schoolClosures || []).map(item => <div className="form-grid" key={item.id}>
+        <label>Benämning<input value={item.name} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, name: e.target.value } : v) }))} /></label>
+        <label>Från<input type="date" value={item.startDate} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, startDate: e.target.value, verified: false } : v) }))} /></label>
+        <label>Till<input type="date" value={item.endDate} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, endDate: e.target.value, verified: false } : v) }))} /></label>
+        <label><input type="checkbox" checked={item.verified === true} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, verified: e.target.checked } : v) }))} /> Datum kontrollerade mot skolans/kommunens läsårstider</label>
+        {!item.verified && <p className="muted">Ej verifierat – kontrollera datum med skolan eller kommunen.</p>}
+        {!validSchoolClosure(item) && <p role="alert">Ange namn och giltiga datum. Slutdatum måste vara samma dag eller senare än startdatum.</p>}
+        <button type="button" className="secondary" onClick={() => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).filter(v => v.id !== item.id) }))}>Ta bort</button>
+      </div>)}
+      <button type="button" className="secondary" onClick={() => setPlan(p => ({ ...p, schoolClosures: [...(p.schoolClosures || []), { id: crypto.randomUUID(), name: 'Studiedag', startDate: p.startDate, endDate: p.startDate, verified: false }] }))}>+ Lägg till lov eller studiedag</button>
+      <button type="button" className="secondary" onClick={() => setPlan(p => {
+        const proposed = suggestedSchoolClosures(p.startDate, p.weeks)
+        const existing = p.schoolClosures || []
+        const additions = proposed.filter(item => !existing.some(old => old.suggestionKey === item.suggestionKey || (old.name.startsWith(item.name.split(' (')[0]) && old.startDate.slice(0, 4) === item.startDate.slice(0, 4))))
+        return { ...p, schoolClosures: [...existing, ...additions] }
+      })}>+ Föreslå lov (redigerbara datum)</button>
+      <p>Höstlov vecka 44, sportlov vecka 9, jullov 22 december–6 januari och påsklov veckan efter påsk är preliminära exempel, inte kommunens beslutade lovdatum. Kontrollera alltid mot kommunens eller skolans läsårstider och ändra vid behov.</p>
+    </div></details>
+
     {AVSTANGD_GRANSSNITT && !simpleSetup && <div className="unified-planning-form" aria-label="Inställningar och publicering"><h2 className="settings-publication-title">Inställningar och publicering</h2>
     <section className="card teacher-settings-card">
       <details className="teacher-settings-details">
@@ -3475,7 +3620,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         </label>
         <label>Ämne<input value={plan.subject} onChange={e => setPlan({ ...plan, subject: e.target.value })} placeholder="Exempelvis matematik" /></label>
         {['gymnasieskola', 'anpassad-gymnasieskola', 'komvux'].includes(plan.schoolForm) && <label>Kurs/nivå<input value={plan.course || ''} onChange={e => setPlan({ ...plan, course: e.target.value })} placeholder="Exempelvis Matematik nivå 1b" /></label>}
-        <label>Läsår<SchoolYearPicker value={plan.schoolYear} onChange={schoolYear => setPlan(p => ({...p, schoolYear}))} /></label>
+        <label>Läsår<SchoolYearPicker value={plan.schoolYear} onChange={schoolYear => changeSchoolYear(schoolYear)} /></label>
         <label>Klass/grupp<input value={plan.className} onChange={e => setPlan({ ...plan, className: e.target.value })} placeholder="8A" /></label>
         <label>Län/region<select value={plan.county || ''} onChange={e => setPlan(p => ({ ...p, county: e.target.value, municipality: '' }))}>
           <option value="">Välj län/region</option>
@@ -3533,29 +3678,8 @@ const addNewTeacherWeek = () => setPlan(p => {
     </section>
 
 
-    {AVSTANGD_GRANSSNITT && <>
-    <details className="card optional-planning-section" aria-label="Skollov och studiedagar"><summary><strong>Skollov och studiedagar</strong><span>Lägg till lov och studiedagar vid behov</span></summary><div className="optional-planning-content">
-      <h3>Skollov och studiedagar</h3>
-      <p>Lägg själv till lov, studiedagar, röda dagar och nationella prov vid behov. Inget läggs in automatiskt.</p>
-      {(plan.schoolClosures || []).map(item => <div className="form-grid" key={item.id}>
-        <label>Benämning<input value={item.name} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, name: e.target.value } : v) }))} /></label>
-        <label>Från<input type="date" value={item.startDate} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, startDate: e.target.value, verified: false } : v) }))} /></label>
-        <label>Till<input type="date" value={item.endDate} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, endDate: e.target.value, verified: false } : v) }))} /></label>
-        <label><input type="checkbox" checked={item.verified === true} onChange={e => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).map(v => v.id === item.id ? { ...v, verified: e.target.checked } : v) }))} /> Datum kontrollerade mot skolans/kommunens läsårstider</label>
-        {!item.verified && <p className="muted">Ej verifierat – kontrollera datum med skolan eller kommunen.</p>}
-        {!validSchoolClosure(item) && <p role="alert">Ange namn och giltiga datum. Slutdatum måste vara samma dag eller senare än startdatum.</p>}
-        <button type="button" className="secondary" onClick={() => setPlan(p => ({ ...p, schoolClosures: (p.schoolClosures || []).filter(v => v.id !== item.id) }))}>Ta bort</button>
-      </div>)}
-      <button type="button" className="secondary" onClick={() => setPlan(p => ({ ...p, schoolClosures: [...(p.schoolClosures || []), { id: crypto.randomUUID(), name: 'Studiedag', startDate: p.startDate, endDate: p.startDate, verified: false }] }))}>+ Lägg till lov eller studiedag</button>
-      <button type="button" className="secondary" onClick={() => setPlan(p => {
-        const proposed = suggestedSchoolClosures(p.startDate, p.weeks)
-        const existing = p.schoolClosures || []
-        const additions = proposed.filter(item => !existing.some(old => old.suggestionKey === item.suggestionKey || (old.name.startsWith(item.name.split(' (')[0]) && old.startDate.slice(0, 4) === item.startDate.slice(0, 4))))
-        return { ...p, schoolClosures: [...existing, ...additions] }
-      })}>+ Föreslå lov (redigerbara datum)</button>
-      <p>Höstlov vecka 44, sportlov vecka 9, jullov 22 december–6 januari och påsklov veckan efter påsk är preliminära exempel, inte kommunens beslutade lovdatum. Kontrollera alltid mot kommunens eller skolans läsårstider och ändra vid behov.</p>
-    </div></details>
 
+    {AVSTANGD_GRANSSNITT && <>
     <section className="card automatic-week-release" aria-label="Automatisk veckopublicering">
       <h3>Elevvisning och publicering</h3>
       <label className="automatic-release-toggle"><input type="checkbox" checked={plan.autoReleaseWeeks === true} disabled={busy} onChange={e => setPlan(p => ({ ...p, autoReleaseWeeks: e.target.checked }))} /> Visa veckor automatiskt enligt veckans publiceringsdatum</label>
@@ -4183,9 +4307,9 @@ function LessonDetails({ week, onChange, entryType = 'lektion', lessonDisplay = 
                   while (next.length <= row) next.push('')
                   next[row] = e.target.value
                   updateTopic({ ...topic, [field]: next })
-                }} onInput={e => fitTextarea(e.target)}></textarea><button className="remove-small" type="button" aria-label={`Ta bort ${field === "pages" ? "sida" : "uppgift"} på rad ${row + 1}`} onClick={() => updateTopic({ ...topic, [field]: (field === 'pages' ? pages : assignments).filter((_, index) => index !== row) })}><PlanningActionIcon name="trash" /></button></> : <span>{(field === 'pages' ? pages : assignments)[row] || ' '}</span>}
+                }} onInput={e => fitTextarea(e.target)}></textarea><button className="remove-small" type="button" aria-label={`Ta bort ${field === "pages" ? "sida" : "uppgift"} på rad ${row + 1}`} onClick={() => updateTopic({ ...topic, [field]: (field === 'pages' ? pages : assignments).filter((_, index) => index !== row) })}><PlanningActionIcon name="trash" /></button>
+                {editable && row === rows - 1 && <button type="button" className={`add-detail lesson-bare-icon topic-corner-add ${field === 'pages' ? 'lesson-bare-page' : 'lesson-bare-task'}`} title={field === 'pages' ? 'Lägg till sida' : 'Lägg till uppgift'} aria-label={field === 'pages' ? 'Lägg till sida' : 'Lägg till uppgift'} onClick={() => updateTopic({ ...topic, [field]: Array.from({ length: rows + 1 }, (_, index) => (field === 'pages' ? pages : assignments)[index] || '') })}>+</button>}</> : <span>{(field === 'pages' ? pages : assignments)[row] || ' '}</span>}
               </div>)}
-              {editable && <button type="button" className={`add-detail lesson-bare-icon topic-corner-add ${field === 'pages' ? 'lesson-bare-page' : 'lesson-bare-task'}`} title={field === 'pages' ? 'Lägg till sida' : 'Lägg till uppgift'} aria-label={field === 'pages' ? 'Lägg till sida' : 'Lägg till uppgift'} onClick={() => updateTopic({ ...topic, [field]: Array.from({ length: rows + 1 }, (_, index) => (field === 'pages' ? pages : assignments)[index] || '') })}>+</button>}
             </div>)}
           </div>
         </div>

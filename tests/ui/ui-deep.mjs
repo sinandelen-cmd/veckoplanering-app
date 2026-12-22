@@ -56,7 +56,7 @@ const openPlanMs = await ms(async () => {
 })
 console.log('öppna planering:', openPlanMs, 'ms')
 
-await check('Visa alla veckor: en vecka per rad och alla 21 veckor visar sitt innehåll', async () => {
+await check('Visa alla veckor: en vecka i taget, med sitt innehåll', async () => {
   const btn = page.locator('button:visible', { hasText: 'Visa alla veckor' }).first()
   if (await btn.count()) await btn.click()
   await page.waitForTimeout(300)
@@ -65,7 +65,7 @@ await check('Visa alla veckor: en vecka per rad och alla 21 veckor visar sitt in
     const cols = [...document.querySelectorAll('.class-real-two-weeks-grid > .class-real-week-column')].map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), h: Math.round(r.height), lessons: e.querySelectorAll('.lesson').length } }).filter(c => c.h > 0)
     return { cols: cols.length, columns: new Set(cols.map(c => c.x)).size, empty: cols.filter(c => c.lessons === 0).length }
   })
-  assert.equal(m.cols, 21, 'alla 21 veckor ska finnas, fick ' + m.cols)
+  assert.equal(m.cols, 1, 'exakt en vecka ska visas, fick ' + m.cols)
   assert.equal(m.columns, 1, 'exakt en vecka per rad')
   assert.equal(m.empty, 0, 'inga tomma veckor')
   const y0 = await page.evaluate(() => window.scrollY)
