@@ -403,3 +403,9 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Kurs i Mina planeringar: klick visar läromedlet som undergren. */
+.plan-tree-course-name { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; }
+.plan-tree-course-name:focus-visible { outline: 2px solid #526a81; outline-offset: 2px; }
+.plan-tree-books { list-style: none; margin: 6px 0 0 14px; padding: 0 0 0 10px; border-left: 1px dotted #b9c6d3; }
+.plan-tree-books li { padding: 3px 8px; font-size: 0.92em; color: #3e5366; }
