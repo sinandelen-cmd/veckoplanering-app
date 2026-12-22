@@ -13,8 +13,8 @@ await server.listen()
 const base = 'http://localhost:5220'
 
 const iso = d => d.toISOString().slice(0, 10)
-const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-const emptyWeeks = Array.from({ length: 21 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + 7 * (i - 10)); return { weekNumber: i + 1, weekStart: iso(d), title: '', content: '', chapter: '', lessons: [], pages: [], assignments: [], links: [], keepVisibleExtra: false } })
+const monday = new Date('2026-08-17T12:00:00') // fast måndag, vecka 34, så att vecka 35–37 finns i planen
+const emptyWeeks = Array.from({ length: 21 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + 7 * i); return { weekNumber: i + 1, weekStart: iso(d), title: '', content: '', chapter: '', lessons: [], pages: [], assignments: [], links: [], keepVisibleExtra: false } })
 const plan = { kind: 'arsplanering-v2', title: 'Paste-test', subject: 'Matematik', course: 'Paste-test kurs', schoolForm: 'Grundskola', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, weeksData: emptyWeeks }
 const row = { id: 'paste', user_id: '00000000-0000-4000-8000-000000000001', title: 'Paste-test kurs', subject: 'Matematik', school_year: 'Testår', content: JSON.stringify(plan), weeks: 21, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z', updated_at: '2026-08-20T08:00:00Z', class_name: null, start_date: null, week_start: null }
 

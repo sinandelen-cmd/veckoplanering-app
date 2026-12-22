@@ -16,8 +16,8 @@ const server = await createServer(config)
 await server.listen()
 const base = 'http://localhost:5220'
 const iso = d => d.toISOString().slice(0, 10)
-const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-const emptyWeeks = Array.from({ length: 21 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + 7 * (i - 10)); return { weekNumber: i + 1, weekStart: iso(d), title: '', content: '', chapter: '', lessons: [], pages: [], assignments: [], links: [], }})
+const monday = new Date('2026-08-17T12:00:00') // fast måndag, vecka 34, så att vecka 35–37 finns i planen
+const emptyWeeks = Array.from({ length: 21 }, (_, i) => { const d = new Date(monday); d.setDate(d.getDate() + 7 * i); return { weekNumber: i + 1, weekStart: iso(d), title: '', content: '', chapter: '', lessons: [], pages: [], assignments: [], links: [], }})
 const plan = { kind: 'arsplanering-v2', title: 'Import-test', subject: 'Matematik', course: 'Import-test kurs', schoolForm: 'Grundskola', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, weeksData: emptyWeeks }
 const row = { id: 'import', user_id: '00000000-0000-4000-8000-000000000001', title: 'Import-test kurs', subject: 'Matematik', school_year: 'Testår', content: JSON.stringify(plan), weeks: 21, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z' }
 
@@ -76,6 +76,21 @@ for (const file of FILES) {
     const text = mat.text || ''
     const missing = EXPECT.filter(({ phrase }) => !phrase.test(text)).map(({ phrase }) => String(phrase))
     assert.deepEqual(missing, [], `saknas i extraherad text: ${missing.join(', ')}`)
+  })
+  await check(`${file}: Skapa veckor av texten lägger varje moment i rätt vecka`, async () => {
+    await page.locator('li', { hasText: file }).first().locator('button', { hasText: 'Skapa veckor av texten' }).first().evaluate(e => e.click())
+    await page.waitForSelector('.import-preview', { timeout: 30000 })
+    await page.locator('.import-preview button', { hasText: 'Använd import' }).first().evaluate(e => e.click())
+    await page.waitForTimeout(4000)
+    const weeks = await page.evaluate(() => JSON.parse(window.__fake.store.veckoplanering.find(r => r.id === 'import').content).weeksData)
+    const problems = []
+    for (const { phrase, week } of EXPECT) {
+      const hits = weeks.filter(w => phrase.test(JSON.stringify(w)))
+      if (hits.length !== 1) { problems.push(`momentet finns i ${hits.length} veckor, väntat 1`); continue }
+      const got = isoWeek(hits[0].weekStart)
+      if (got !== week) problems.push(`momentet hamnade i vecka ${got} i stället för ${week}`)
+    }
+    assert.deepEqual(problems, [], problems.join('; '))
   })
   await check(`${file}: inga sidfel`, async () => { assert.deepEqual(errors, []) })
   await page.close()
