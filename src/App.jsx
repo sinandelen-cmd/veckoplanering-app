@@ -1280,25 +1280,43 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftW
   }, [])
   const expanded = expandedWeek ? items.find(({ week, index }) => String(week.weekStart || week.weekNumber) === expandedWeek) : null
   const expandedNumber = expanded ? (calendarWeekNumber(expanded.week.weekStart) ?? expanded.week.weekNumber) : null
-  return <>
-    <div className={'class-real-two-weeks-grid'+(showAll||narrow?' class-real-stack':'')} style={{'--class-week-columns':showAll||narrow?1:2}}>
-      {items.map(({ week, index }) => {
-        const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
-        return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
-          <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
-          <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
-            <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
-            {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
-            <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
-              <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
-              {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
-              <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
-              <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
-            </article></ScaledWeek>
-          </div>
-        </div>
-      })}
+  // Kapitel och begrepp: samma som i planeringen. Begreppen räknas ut utifrån alla veckor i kapitlet i planen.
+  const wordsFor = name => (name === 'Utan kapitel' ? NO_WORDS : (chapterVocabulary(name, (plan.weeksData || []).filter(w => weekChapterName(w) === name)) || NO_WORDS))
+  const renderColumn = ({ week, index }, withChapter) => {
+    const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
+    const chapterName = weekChapterName(week)
+    return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
+      {withChapter && chapterName !== 'Utan kapitel' && <div className="teacher-chapter-sticky"><h3 className={`chapter-heading chapter-tone-${chapterTone(chapterName)}`}>{chapterName}</h3><ChapterWordList chapter={chapterName} words={wordsFor(chapterName)} /></div>}
+      <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
+      <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+        <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
+        {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
+        <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
+          <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
+          {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
+          <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
+          <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
+        </article></ScaledWeek>
+      </div>
     </div>
+  }
+  // Visa alla veckor: veckorna grupperas per kapitel. Kapitlets rubrik och begrepp låses högst upp tills nästa kapitel börjar.
+  const runs = []
+  for (const item of items) {
+    const name = weekChapterName(item.week)
+    const last = runs[runs.length - 1]
+    if (last && last.name === name) last.items.push(item)
+    else runs.push({ name, items: [item] })
+  }
+  return <>
+    {showAll ? runs.map((run, runIndex) => <section className="teacher-chapter-section" data-chapter={run.name} key={`${run.name}-${runIndex}`}>
+      {run.name !== 'Utan kapitel' && <div className="teacher-chapter-sticky"><h3 className={`chapter-heading chapter-tone-${chapterTone(run.name)}`}>{run.name}</h3><ChapterWordList chapter={run.name} words={wordsFor(run.name)} /></div>}
+      <div className={'class-real-two-weeks-grid class-real-stack'} style={{'--class-week-columns':1}}>
+        {run.items.map(item => renderColumn(item, false))}
+      </div>
+    </section>) : <div className={'class-real-two-weeks-grid'+(narrow?' class-real-stack':'')} style={{'--class-week-columns':narrow?1:2}}>
+      {items.map(item => renderColumn(item, true))}
+    </div>}
     {expanded && <div className="class-full-week-backdrop" role="presentation" style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(22,35,45,.45)',display:'flex',alignItems:'center',justifyContent:'center',padding:8}}>
       <section className="class-full-week-panel" role="dialog" aria-modal="true" aria-label={`Hela vecka ${expandedNumber}`} style={{width:'100%',maxWidth:1100,height:'calc(100dvh - 16px)',maxHeight:'calc(100dvh - 16px)',display:'flex',flexDirection:'column',background:'#fff',borderRadius:12,padding:10,overflow:'hidden'}}>
         <div className="class-full-week-header" style={{flexShrink:0,display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
