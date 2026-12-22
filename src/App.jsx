@@ -1257,11 +1257,11 @@ function ScaledWeek({ children, fitHeight = false }) {
 function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftWeeks }) {
   const currentStart = mondayOf(new Date())
   // Samma layout som klassvyn: två veckor bredvid varandra, en vecka i taget på smala skärmar och när alla veckor visas.
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 760px)').matches : false)
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 1100px)').matches : false)
   const [expandedWeek, setExpandedWeek] = useState(null)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined
-    const media = window.matchMedia('(max-width: 760px)')
+    const media = window.matchMedia('(max-width: 1100px)')
     const update = () => setNarrow(media.matches)
     media.addEventListener?.('change', update)
     return () => media.removeEventListener?.('change', update)
