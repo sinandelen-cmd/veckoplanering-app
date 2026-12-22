@@ -87,10 +87,19 @@ const measureLessons = page => page.evaluate(() => {
 for (const [w, h] of [[1024, 768], [1366, 900], [1920, 1000]]) {
   const t = await openTeacher(w, h)
   await scrollThroughPlan(t.page)
-  await check(`${w} px: två veckor visas bredvid varandra i tvåveckorsläget`, async () => {
+  // Under 1100 px visas en vecka i taget, så att A4-papperet inte blir för litet. Ovanför ligger två veckor bredvid varandra.
+  const sideBySide = w >= 1100
+  await check(`${w} px: ${sideBySide ? 'två veckor visas bredvid varandra' : 'veckorna ligger under varandra under 1100 px'} i tvåveckorsläget`, async () => {
     const cards = await t.page.$$eval('.class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { wk: e.getAttribute('data-week'), x: r.left, y: r.top, w: r.width } }))
-    assert.deepEqual(cards.map(c => c.wk), [WEEK_NOW, WEEK_NEXT], 'veckor: ' + cards.map(c => c.wk).join(','))
-    assert.ok(cards[1].x >= cards[0].x + cards[0].w - 2 && Math.abs(cards[0].y - cards[1].y) < 3, 'korten ligger inte bredvid varandra')
+    if (sideBySide) {
+      assert.deepEqual(cards.map(c => c.wk), [WEEK_NOW, WEEK_NEXT], 'veckor: ' + cards.map(c => c.wk).join(','))
+      assert.ok(cards[1].x >= cards[0].x + cards[0].w - 2 && Math.abs(cards[0].y - cards[1].y) < 3, 'korten ligger inte bredvid varandra')
+    } else {
+      // Veckorna ligger i en kolumn, under varandra, och har samma bredd.
+      assert.equal(cards.length, 2, 'veckor: ' + cards.length)
+      assert.ok(Math.abs(cards[0].x - cards[1].x) < 3 && cards[1].y > cards[0].y, 'veckorna ligger inte under varandra')
+      assert.ok(Math.abs(cards[0].w - cards[1].w) < 3, 'veckorna har olika bredd')
+    }
   })
   await check(`${w} px: hela momenttexten syns i lärarvyn (ingen klippt text eller intern rullning)`, async () => {
     const m = await measureLessons(t.page)
