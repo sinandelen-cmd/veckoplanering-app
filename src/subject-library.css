@@ -438,3 +438,9 @@
   padding: 0 !important;
   box-shadow: none !important;
 }
+
+/* Telefon: moment, sida och uppgift ligger på samma rad. Momentet är bredast. */
+@media (max-width: 760px) {
+  #lararvy .topic-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important; }
+  #lararvy .topic-grid .topic-name { grid-column: auto !important; }
+}
