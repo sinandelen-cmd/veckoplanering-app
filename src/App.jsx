@@ -1018,11 +1018,8 @@ export function StudentView({ plan, error, preview = false, printPage = null, pr
       {fit.notices.map(notice => {
         const week = studentWeeks.find(item => item.weekStart === notice.weekStart)
         const number = week ? (calendarWeekNumber(week.weekStart) ?? week.weekNumber) : ''
-        if (notice.fits) {
-          const percent = Math.round(notice.scale * 100)
-          return <p key={notice.weekStart}><strong>Vecka {number}</strong> skrivs ut med {percent} % textstorlek för att ryms på en A4-sida. Ingen text är borttagen.</p>
-        }
-        return <p key={notice.weekStart} className="print-fit-warning"><strong>Varning: vecka {number} ryms inte på en A4-sida</strong> med minst 50 % textstorlek. Den delas över {notice.pages} A4-sidor i full textstorlek, med veckans rubrik på varje sida. Ingen text är borttagen eller avklippt.{notice.oversize ? " En enskild lektion är större än en sida och fortsätter på nästa sida." : ""}</p>
+        const percent = Math.round(notice.scale * 100)
+        return <p key={notice.weekStart}><strong>Vecka {number}</strong> skrivs ut med {percent} % textstorlek för att ryms på en A4-sida. Ingen text är borttagen.</p>
       })}
     </section>}
     <section className={gridMode ? 'year-grid student-matrix' : 'year-grid student-list'} style={gridMode ? { '--student-columns': columns, '--student-rows': rows } : undefined}>
