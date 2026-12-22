@@ -519,11 +519,11 @@ const TEXTBOOK_CATALOG = {
     Teknik: ["Teknik Direkt","PULS Teknik"],
   },
   Gymnasiet: {
-    Matematik: ['Matematik 5000+','Matematik 7000','Matematik Origo','CordaNova',"Matematik 5000","Matematik 4000","Exponent","M-serien"],
-    Svenska: ['Svenska impulser','Människans texter','Helt enkelt','Språkporten',"Svenska rum","Svenska för livet"],
+    Matematik: ['Matematik 5000+','Matematik 7000','Matematik Origo','CordaNova',"Matematik 5000","Matematik 4000","Exponent","M-serien","Matematik 1a (Liber)","Matematik 1b (Liber)","Matematik 1c (Liber)"],
+    Svenska: ['Svenska impulser','Människans texter','Helt enkelt','Språkporten',"Svenska rum","Svenska för livet","Svenska 1 (Helldén & Svärd)"],
     Engelska: ['Blueprint','Solid Gold','Viewpoints',"Progress Gold","Echo","Blueprint A"],
     Fysik: ['Heureka',"Impuls Fysik","Ergo Fysik"], Kemi: ['Gymnasiekemi',"Kemiboken","Reaktion Kemi"], Biologi: ['Iris',"Biologi Campus","Spira Biologi"],
-    Historia: ['Perspektiv på historien',"Alla tiders historia","Epok Historia"], Samhällskunskap: ['Reflex',"Forum Samhällskunskap","Kompass Samhällskunskap"],
+    Historia: ['Perspektiv på historien',"Alla tiders historia","Epok Historia"], Samhällskunskap: ['Reflex',"Forum Samhällskunskap","Kompass Samhällskunskap","Perspektiv på samhället","Arena 123"],
     Naturkunskap: ['Frank','Synpunkt',"Insikt Naturkunskap"], Företagsekonomi: ['E3000',"Goodwill Företagsekonomi","E2000"],
     Religionskunskap: ["Under samma himmel"],
     Psykologi: ["Psykologi 1 och 2"],
@@ -543,8 +543,14 @@ const TEXTBOOK_PUBLISHERS = {
   'Heureka':'Natur & Kultur','Blueprint':'Liber','Good Stuff':'Liber',
   'Prio Matematik':'Sanoma Utbildning','Eldorado':'Natur & Kultur',
   'Matematik Alfa Beta Gamma':'Liber','Zick Zack':'Sanoma Utbildning',
-  'Simsalabim':'Sanoma Utbildning','Prima svenska':'Gleerups'
+  'Simsalabim':'Sanoma Utbildning','Prima svenska':'Gleerups',
+  'Matematik 1a (Liber)':'Liber','Matematik 1b (Liber)':'Liber','Matematik 1c (Liber)':'Liber',
+  'Svenska 1 (Helldén & Svärd)':'Natur & Kultur','Perspektiv på samhället':'NA förlag','Arena 123':'Gleerups',
+  'Favorit matematik':'Studentlitteratur','Forum Samhällskunskap':'Sanoma Utbildning','Synpunkt':'Gleerups'
 }
+// Källor för läromedlen i katalogen (sökt 2026): Liber M1a/M1b (liber.se-dokument), Natur & Kultur Matematik 5000+/7000 och
+// Svenska 1 (skolors kurslitteraturlistor, bl.a. Kramfors, Alingsås), Sanoma Matte Direkt/Prio/Forum (sanomautbildning.se kataloger),
+// Studentlitteratur Favorit matematik 7–9 (studentlitteratur.se), NA förlag och Gleerups (skolors kurslistor). Ej bekräftade: övriga titlar i katalogen.
 function booksForSubject(school, subject) {
   const group = TEXTBOOK_CATALOG[school] || {}
   const key = Object.keys(group).find(name => name.toLocaleLowerCase('sv') === String(subject).toLocaleLowerCase('sv'))
@@ -603,7 +609,28 @@ function classifyPlanRow(row) {
   const isGymnasium = /gymnas/.test(schoolForm) || (!/grundskol/.test(schoolForm) && Boolean(courseName))
   const school = isGymnasium ? 'Gymnasiet' : (/grundskol/.test(schoolForm) || gradeMatch ? 'Grundskola' : 'Övriga planeringar')
   const subject = isGymnasium ? (subjectName || courseName.replace(/\s+(?:nivå\s+)?\d+[a-z]?.*$/i, '') || 'Övriga ämnen') : (schoolSubject || 'Övriga ämnen')
-  return { school, subject, course: courseName || title, archived: Boolean(data.archived) }
+  return { school, subject, course: courseName || title, archived: Boolean(data.archived), textbook: String(data.textbook || '').trim() }
+}
+// Varje kurs/klass i ett ämne får en egen färg, i ordning. Tolv färger, så att ett vanligt ämne aldrig får dubbletter.
+const PLAN_TREE_COLORS = ['#c0392b', '#2471a3', '#1e8449', '#7d3c98', '#b9770e', '#117a65', '#a04000', '#2e4053', '#d35400', '#1abc9c', '#8e44ad', '#34495e']
+// En kurs/klass i Mina planeringar. Alla planeringar med samma kursnamn hamnar under samma rubrik, och varje läromedel listas under den.
+// Planeringar med samma kursnamn grupperas under en rubrik. Varje läromedel blir en egen underrad.
+function groupCoursesByName(courses) {
+  const groups = new Map()
+  for (const course of courses) {
+    const title = String(course.info.course || course.row.title || '').trim()
+    const key = title.toLocaleLowerCase('sv-SE').replace(/\s+/g, ' ')
+    if (!groups.has(key)) groups.set(key, { key, title, books: [] })
+    groups.get(key).books.push({ row: course.row, textbook: String(course.info.textbook || '').trim() })
+  }
+  return [...groups.values()]
+}
+function PlanTreeCourse({ title, books, colorIndex = 0, onOpenBook }) {
+  const [open, setOpen] = useState(false)
+  return <li style={{ '--course-color': PLAN_TREE_COLORS[colorIndex % PLAN_TREE_COLORS.length] }}>
+    <button type="button" className="plan-tree-course-name" aria-expanded={open} onClick={() => setOpen(value => !value)}>{title}</button>
+    {open && <ul className="plan-tree-books">{books.length ? books.map(book => <li key={book.row.id} className="plan-tree-book"><button type="button" className="plan-tree-book-name" onClick={() => onOpenBook(book.row)}>{book.textbook || 'Utan läromedel'}</button></li>) : <li className="muted">Inget läromedel valt</li>}</ul>}
+  </li>
 }
 // Varning när filer inte gick att radera. Texten visas i statusraden efter sparning eller radering.
 function leftoverNote(count) {
@@ -1227,60 +1254,11 @@ function ScaledWeek({ children, fitHeight = false }) {
 // Alla lektioner i veckan visas. Redigering av lektionerna går via LessonDetails. Kapitel, rubrik och övrigt redigeras i "Öppna hela veckan".
 // Ett veckopapper i tvåveckorsvyn: ett A4-papper (210 × 297 mm) på skärmen, med samma kompakta stil som veckokortet.
 // Papperet växer om veckan är längre än en sida. Sidantalet visas, och ingen text klipps.
-const GRUND_SHEET_RATIO = 297 / 210
-function GrundWeekSheet({ number, dataWeek, children }) {
-  const sheetRef = useRef(null)
-  const [pageCount, setPageCount] = useState(1)
-  const [shrunk, setShrunk] = useState(false)
-  useEffect(() => {
-    const el = sheetRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    // Mäter bara veckan (inte kontrollerna ovanför), i samma skala som papperet.
-    const update = () => {
-      const week = el.querySelector('.calendar-inline-week')
-      if (!week) return
-      const box = week.getBoundingClientRect()
-      if (!box.height) return
-      // Papperet har alltid A4-proportionen, oavsett skärm. Veckan förminskas (samma proportioner) tills den ryms i papperet.
-      const current = Number(week.dataset.fitScale || 1)
-      const cs = getComputedStyle(el)
-      const sheetRect = el.getBoundingClientRect()
-      const label = el.querySelector('.paper-page-count')
-      const labelH = label ? label.getBoundingClientRect().height + 8 : 0
-      // Papperets höjd minus allt ovanför veckan (knappar, datum), padding och sidräknaren.
-      const topOffset = box.top - sheetRect.top
-      const available = el.clientWidth * GRUND_SHEET_RATIO - topOffset - labelH - parseFloat(cs.paddingBottom)
-      const naturalH = box.height / current
-      const fit = Math.min(1, Math.max(0.35, available / naturalH))
-      const zoom = fit >= 1 ? 1 : Math.round(fit * 1000) / 1000
-      if (zoom !== current) {
-        week.style.transform = zoom === 1 ? '' : `scale(${zoom})`
-        week.style.transformOrigin = 'top center'
-        week.dataset.fitScale = String(zoom)
-      }
-      setShrunk(zoom < 1)
-      setPageCount(1)
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    const week = el.querySelector('.calendar-inline-week')
-    if (week) observer.observe(week)
-    // Mäter om när layouten har satt sig (typsnitt, bilder), så att veckan inte sticker ut under papperet.
-    const late = requestAnimationFrame(update)
-    const timer = setTimeout(update, 400)
-    return () => { observer.disconnect(); cancelAnimationFrame(late); clearTimeout(timer) }
-  }, [])
-  return <div ref={sheetRef} className="class-real-week-column week-card teacher-collapsible-week paper-sheet" data-week={dataWeek}>
-    {children}
-    <div className="paper-page-count" aria-live="polite">{shrunk ? 'Vid utskrift: 1 A4-sida (förminskad för att få plats)' : pageCount > 1 ? `Vid utskrift: ${pageCount} A4-sidor` : 'Vid utskrift: 1 A4-sida'}</div>
-  </div>
-}
-
-function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen, onShiftWeeks }) {
+function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftWeeks }) {
   const currentStart = mondayOf(new Date())
-  // På smala skärmar (telefon) ligger en vecka i taget, så att A4-papperet blir läsbart.
+  // Samma layout som klassvyn: två veckor bredvid varandra, en vecka i taget på smala skärmar och när alla veckor visas.
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 760px)').matches : false)
+  const [expandedWeek, setExpandedWeek] = useState(null)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined
     const media = window.matchMedia('(max-width: 760px)')
@@ -1288,24 +1266,43 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onOpen, 
     media.addEventListener?.('change', update)
     return () => media.removeEventListener?.('change', update)
   }, [])
-  return <div className={'class-real-two-weeks-grid'+(showAll||narrow?' class-real-stack':'')} style={{'--class-week-columns':showAll||narrow?1:2}}>
-    {items.map(({ week, index }) => {
-      const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
-      return <GrundWeekSheet key={`${week.weekStart || week.weekNumber}-${index}`} dataWeek={number}>
-        <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
-        <div className="class-week-fast-preview" style={{background:'transparent',border:'none',borderRadius:0,padding:0,display:'flex',flexDirection:'column',gap:10,minHeight:0}}>
-          <button type="button" className="secondary" onClick={() => onOpen(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
-          {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
-          <ScaledWeek fitHeight={false}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
-            <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
-            {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
-            <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff', resize: 'vertical' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
-            <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
-          </article></ScaledWeek>
+  const expanded = expandedWeek ? items.find(({ week, index }) => String(week.weekStart || week.weekNumber) === expandedWeek) : null
+  const expandedNumber = expanded ? (calendarWeekNumber(expanded.week.weekStart) ?? expanded.week.weekNumber) : null
+  return <>
+    <div className={'class-real-two-weeks-grid'+(showAll||narrow?' class-real-stack':'')} style={{'--class-week-columns':showAll||narrow?1:2}}>
+      {items.map(({ week, index }) => {
+        const number = calendarWeekNumber(week.weekStart) ?? week.weekNumber
+        return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
+          <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${number}`}</strong>
+          <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+            <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
+            {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
+            <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
+              <div className="calendar-inline-week-heading"><h2>Vecka {number}</h2><span>{week.chapter}</span></div>
+              {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
+              <textarea aria-label={`Vad ska eleverna arbeta med, vecka ${number}`} value={week.content || ''} placeholder="Vad ska eleverna arbeta med?" rows={2} style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 16, padding: 8, border: '1px solid #cbd5dc', borderRadius: 8, background: '#fff' }} onChange={event => onUpdateWeek(index, { content: event.target.value })} />
+              <LessonDetails week={week} entryType={entryType} onChange={changes => onUpdateWeek(index, changes)} />
+            </article></ScaledWeek>
+          </div>
         </div>
-      </GrundWeekSheet>
-    })}
-  </div>
+      })}
+    </div>
+    {expanded && <div className="class-full-week-backdrop" role="presentation" style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(22,35,45,.45)',display:'flex',alignItems:'center',justifyContent:'center',padding:8}}>
+      <section className="class-full-week-panel" role="dialog" aria-modal="true" aria-label={`Hela vecka ${expandedNumber}`} style={{width:'100%',maxWidth:1100,height:'calc(100dvh - 16px)',maxHeight:'calc(100dvh - 16px)',display:'flex',flexDirection:'column',background:'#fff',borderRadius:12,padding:10,overflow:'hidden'}}>
+        <div className="class-full-week-header" style={{flexShrink:0,display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
+          <strong>Vecka {expandedNumber}</strong>
+          <button type="button" className="secondary" onClick={() => setExpandedWeek(null)}>Stäng</button>
+        </div>
+        <label className="paper-chapter-edit">Kapitel / tema (för just den här veckan)
+          <input value={expanded.week.chapter || ''} placeholder="Ex. Kapitel 5 – Taluppfattning" onChange={e => onUpdateWeek(expanded.index, { chapter: e.target.value })} />
+        </label>
+        <ClassWeekFit><article className="calendar-inline-week" style={{backgroundColor:weekColor(expanded.week.weekStart)}}>
+          <div className="calendar-inline-week-heading"><h2>Vecka {expandedNumber}</h2><span>{expanded.week.chapter}</span></div>
+          <LessonDetails week={expanded.week} entryType={entryType} onChange={changes => onUpdateWeek(expanded.index, changes)} />
+        </article></ClassWeekFit>
+      </section>
+    </div>}
+  </>
 }
 
 function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, busy, saveStatus }) {
@@ -2615,7 +2612,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         <button type="button" className="library-folder plan-tree-school" onClick={() => navigateLibrary(school, '')}>{school}<small>{subjects.length} {subjects.length === 1 ? 'ämne' : 'ämnen'} · {courses} {courses === 1 ? 'kurs' : 'kurser'}</small></button>
         {subjects.map(item => <div key={item.key} className="plan-tree-subject">
           <button type="button" className="library-folder plan-tree-subject-name" onClick={() => navigateLibrary(item.school, item.key)}>{item.subject}{item.archived ? ' · arkiverat' : ''}</button>
-          <ul className="plan-tree-courses">{coursesOf(item).map(course => <li key={course.row.id}>{course.row.title || course.info.course}</li>)}</ul>
+          <ul className="plan-tree-courses">{groupCoursesByName(coursesOf(item)).map((group, colorIndex) => <PlanTreeCourse key={group.key} title={group.title} books={group.books} colorIndex={colorIndex} onOpenBook={row => loadPlan(row)} />)}</ul>
         </div>)}
         {!subjects.length && <p className="muted">{showArchive ? 'Inga arkiverade ämnen.' : 'Inga ämnen än.'}</p>}
       </div>
@@ -2625,6 +2622,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         {toolbar}
         <h2 className="library-title">{showArchive ? 'Arkiv' : 'Mina planeringar'}</h2>
         <div className="plan-tree">
+          <div className="plan-tree-root"><strong>Mina planeringar</strong></div>
           {treeSchools.length > 0 && <div className="plan-tree-columns">{treeSchools.map(renderSchoolTree)}</div>}
           {otherSchools.map(renderSchoolTree)}
         </div>
@@ -3267,6 +3265,24 @@ const addNewTeacherWeek = () => setPlan(p => {
   }
   const returnToPlanningTree = () => { setTeacherTab('bibliotek'); setCalendarOpen(false); setOpenedFromLibrary(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const [coursePicker, setCoursePicker] = useState(null)
+  // Lärarens egna läromedel (tabellen laromedel). Läses in vid inloggning och visas i förslagen vid skapande av kurs.
+  const [ownTextbooks, setOwnTextbooks] = useState([])
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    let cancelled = false
+    supabase.from('laromedel').select('title,subject,school,publisher').eq('user_id', session.user.id)
+      .then(({ data, error }) => { if (!cancelled && !error) setOwnTextbooks(data || []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [session?.user?.id])
+  // Förslag för skolform och ämne: lärarens egna först, sedan katalogen. Inga dubbletter.
+  const textbookOptions = (school, subject) => {
+    const own = ownTextbooks.filter(book => (!book.school || book.school === school) && (!book.subject || book.subject === subject))
+      .map(book => ({ title: book.title, publisher: book.publisher || 'Egen' }))
+    const catalogue = booksForSubject(school, subject).map(book => ({ title: book.title, publisher: book.publisher }))
+    const seen = new Set()
+    return [...own, ...catalogue].filter(book => { if (seen.has(book.title)) return false; seen.add(book.title); return true })
+  }
   const [intakeMessage, setIntakeMessage] = useState('')
   // Varning som syns i alla vyer, till exempel när en återställning gav upp. Användaren stänger den.
   const [repairNotice, setRepairNotice] = useState('')
@@ -3279,6 +3295,11 @@ const addNewTeacherWeek = () => setPlan(p => {
     if (!String(item.subject || '').trim()) return setStatus('Kursen saknar ämne. Öppna ämnet i mappträdet och skapa kursen därifrån.')
     if (!String(item.course || '').trim()) return setStatus('Ange kursens namn.')
     if (!confirmNavigation()) return
+    // Ett läromedel som inte finns i förslagen sparas på kontot, så att det syns i sökningen nästa gång. Fel här stoppar inte skapandet.
+    if (name && !textbookOptions(item.school, item.subject).some(book => book.title === name)) {
+      const row = { user_id: session.user.id, title: name, subject: item.subject, school: item.school, publisher: '' }
+      supabase.from('laromedel').insert(row).then(({ error }) => { if (!error) setOwnTextbooks(list => [...list, row]) }).catch(() => {})
+    }
     const schoolYearValue = item.schoolYear || (libraryYear === 'alla' ? defaultSchoolYear() : libraryYear)
     // Lägg till kurs får alltid 21 veckor, med datum som följer läsåret. Befintliga kurser ändras inte här.
     const fresh = {
@@ -3788,11 +3809,13 @@ const addNewTeacherWeek = () => setPlan(p => {
     
     {teacherTab === "bibliotek" && libraryPanel()}
   </>}
-  </main>{coursePicker && <div className="textbook-picker-backdrop" role="presentation"><form className="textbook-picker course-create-dialog" role="dialog" aria-modal="true" aria-label="Skapa ny kurs" onSubmit={event => { event.preventDefault(); void confirmBook('', coursePicker) }}>
+  </main>{coursePicker && <div className="textbook-picker-backdrop" role="presentation"><form className="textbook-picker course-create-dialog" role="dialog" aria-modal="true" aria-label="Skapa ny kurs" onSubmit={event => { event.preventDefault(); void confirmBook(String(coursePicker.textbook || '').trim(), coursePicker) }}>
   <h3>Skapa ny kurs</h3>
   <p className="muted"><strong>{coursePicker.subject}</strong> · {coursePicker.school}. Ämnet och skolformen är redan valda.</p>
   <label>Kursens namn<input autoFocus value={coursePicker.course} onChange={event => setCoursePicker({...coursePicker, course: capitalizeFirstSwedish(event.target.value)})} placeholder={coursePicker.school === 'Gymnasiet' ? 'Exempel: Matematik 1b' : 'Exempel: Matematik åk 7'} required /></label>
   <label>Läsår<SchoolYearPicker value={coursePicker.schoolYear || ''} onChange={schoolYear => setCoursePicker({...coursePicker, schoolYear})} /></label>
+  <label>Läromedel (skriv för att söka i listan)<input list="create-course-textbooks" value={coursePicker.textbook || ''} placeholder="Ex. Matematik 1a Liber" onChange={event => setCoursePicker({...coursePicker, textbook: event.target.value})} /></label>
+  <datalist id="create-course-textbooks">{textbookOptions(coursePicker.school, coursePicker.subject).map(book => <option key={book.title} value={book.title}>{book.publisher}</option>)}</datalist>
   {materialIntake({
     materials: coursePicker.materials || [], pasted: coursePicker.pastedMaterial || '',
     onPaste: value => setCoursePicker(p => p && ({ ...p, pastedMaterial: value })),

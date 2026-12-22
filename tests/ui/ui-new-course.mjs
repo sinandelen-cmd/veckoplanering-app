@@ -78,7 +78,7 @@ async function walkAllWeeks(page) {
   const seen = []
   let last = ''
   for (let i = 0; i < 60; i++) {
-    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid .paper-sheet')].map(s => Number(s.getAttribute('data-week'))))
+    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid > .class-real-week-column[data-week]')].map(s => Number(s.getAttribute('data-week'))))
     // Visas alla veckor staplade (klara veckor valda) finns alla i listan redan.
     if (cur.length > 1) return cur
     if (cur.length && !seen.includes(cur[0])) seen.push(cur[0])
@@ -89,6 +89,14 @@ async function walkAllWeeks(page) {
     await page.waitForTimeout(200)
   }
   return seen
+}
+// Summerar lektioner över alla veckor i planen (inte bara de två som syns), så att ett byte av visad vecka inte räknas som förlust.
+async function totalLessons(page) {
+  const showAll = page.locator('button:visible', { hasText: /^(✕\s*)?(Visa alla veckor|Dölj alla veckor)$/ }).first()
+  const label = (await showAll.innerText().catch(() => '')).trim()
+  if (label.includes('Visa alla veckor') && !label.includes('Dölj')) await showAll.evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
+  return page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid > .class-real-week-column')].reduce((sum, col) => sum + col.querySelectorAll('.lesson').length, 0))
 }
 async function weekNumbers(page) {
   return walkAllWeeks(page)
@@ -168,7 +176,7 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.locator('#lararvy .paper-chapter-edit input').first().fill('Algebra och ekvationer'); await page.waitForTimeout(300)
   for (const sel of ['.teacher-close-week', '.class-week-header-return']) { const c = page.locator(sel + ':visible').first(); if (await c.count()) await c.evaluate(e => e.click()).catch(() => {}) }
   await page.waitForTimeout(300)
-  const beforeLessons = await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length)
+  const beforeLessons = await totalLessons(page)
   await page.locator('details.course-more-settings > summary').evaluate(e => e.click()).catch(() => {})
   const dateInput = page.locator('details.course-more-settings input[type="date"]')
   const d = new Date((await dateInput.inputValue()) + 'T12:00:00'); d.setDate(d.getDate() + 14)
@@ -181,7 +189,7 @@ await check('ett ändrat startdatum behåller lektioner, kapitel, begrepp och ma
   await page.locator('details.material-disclosure > summary').evaluate(e => e.click()).catch(() => {})
   assert.equal(await page.locator('details.material-disclosure textarea').first().inputValue(), 'Fiktivt material: uppgift om ekvationer.', 'materialet ändrades')
   assert.ok(await page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].some(t => t.value === 'Testmoment ekvationer')), 'momentet ändrades')
-  assert.equal(await page.evaluate(() => document.querySelectorAll('#lararvy .lesson').length), beforeLessons, 'antalet lektioner ändrades')
+  assert.equal(await totalLessons(page), beforeLessons, 'antalet lektioner ändrades')
   const nums = await weekNumbers(page)
   assert.equal(nums.length, 21, 'antal veckor efter flytt: ' + nums.length)
 })

@@ -403,3 +403,24 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Kurs i Mina planeringar: klick visar läromedlet som undergren. */
+.plan-tree-course-name { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; }
+.plan-tree-course-name:focus-visible { outline: 2px solid #526a81; outline-offset: 2px; }
+.plan-tree-books { list-style: none; margin: 6px 0 0 14px; padding: 0 0 0 10px; border-left: 1px dotted #b9c6d3; }
+.plan-tree-books li { padding: 3px 8px; font-size: 0.92em; color: #3e5366; }
+
+/* Startsidan: rotruta överst och kopplingslinjer ner till skolformerna, som i översiktsbilden. */
+.plan-tree { position: relative; }
+.plan-tree-root { width: fit-content; max-width: 100%; margin: 0 auto 28px; padding: 12px 28px; border: 2px solid #4a6378; border-radius: 12px; background: #ffffff; color: #22384a; font-size: 22px; box-shadow: 0 0 0 4px #e6ecf2; text-align: center; position: relative; }
+.plan-tree-root::after { content: ""; position: absolute; left: 50%; top: 100%; height: 26px; border-left: 2px solid #9aa9b8; }
+.plan-tree-columns { position: relative; padding-top: 26px; }
+.plan-tree-columns::before { content: ""; position: absolute; top: 0; left: 25%; right: 25%; border-top: 2px solid #9aa9b8; }
+@media (max-width: 760px) {
+  .plan-tree-columns::before { display: none; }
+}
+
+/* Varje kurs/klass i ett ämne har en egen färg (--course-color, sätts i PlanTreeCourse). */
+.plan-tree-courses li { border-left: 5px solid var(--course-color, #9aa9b8); background: color-mix(in srgb, var(--course-color, #9aa9b8) 9%, #ffffff); }
+.plan-tree-course-name { color: color-mix(in srgb, var(--course-color, #22384a) 80%, #000000); font-weight: 600; }
+.plan-tree-books li { border-left: 3px solid var(--course-color, #9aa9b8); padding-left: 10px; }

@@ -78,7 +78,7 @@ async function walkAllWeeks(page) {
   const seen = []
   let last = ''
   for (let i = 0; i < 60; i++) {
-    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid .paper-sheet')].map(s => Number(s.getAttribute('data-week'))))
+    const cur = await page.evaluate(() => [...document.querySelectorAll('#lararvy .class-real-two-weeks-grid > .class-real-week-column[data-week]')].map(s => Number(s.getAttribute('data-week'))))
     // Visas alla veckor staplade (klara veckor valda) finns alla i listan redan.
     if (cur.length > 1) return cur
     if (cur.length && !seen.includes(cur[0])) seen.push(cur[0])
