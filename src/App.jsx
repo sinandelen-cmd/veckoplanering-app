@@ -422,7 +422,7 @@ function unitsFromWorkbook(workbook, XLSX) {
         if(populated.length>=3 && populated[1])chapter=populated[1]
         else if(!chapter && populated[0]!==topic)chapter=populated[0]
         units.push({chapter,week,topic,details:''})
-      }else if(populated.length===1 && !/^(?:titel|namn|ämne|kurs)$/i.test(populated[0])) {
+      }else if(populated.length===1 && !/^(?:titel|namn|ämne|kurs)$/i.test(populated[0]) && !/innehållsförteckning|contents/i.test(populated[0])) {
         units.push({chapter,week,topic:populated[0],details:''})
       }
     }
