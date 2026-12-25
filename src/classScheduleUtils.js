@@ -47,7 +47,10 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
         ? (source.filter(item => dayKey(item) === slot.day)[slot.slot - 1] || {name:'Lektion '+slot.slot,topics:[]})
         : (source[index] || {name:'Lektion '+(index+1),topics:[]})
       lessonNumber++
-      return {...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null}
+      // Vilken grundlektion platsen hämtar sitt innehåll från. Redigering i klassen skrivs tillbaka dit.
+      const sameDay = hasDayKeys ? source.map((item, i) => ({ item, i })).filter(entry => dayKey(entry.item) === slot.day) : null
+      const sourceLessonIndex = hasDayKeys ? (sameDay[slot.slot - 1]?.i ?? -1) : (index < source.length ? index : -1)
+      return {...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex}
     })
   })
 }
