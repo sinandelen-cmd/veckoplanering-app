@@ -13,6 +13,14 @@ export const describe = lesson => (lesson?.topics || []).map(topic => {
   return parts.filter(Boolean).join(' · ')
 }).filter(Boolean).join('; ') || lesson?.name || 'Lektion utan innehåll'
 
+// Varje moment (uppgiftsrad i en grundlektion) är en enhet. Klassen tar momenten i ordning över veckorna,
+// så att ett extra moment i en lektion flyttar allt efter det ett steg. En lektion utan moment räknas som en enhet.
+export function unitsOf(lesson, sourceIndex, sourceWeekStart) {
+  const topics = Array.isArray(lesson?.topics) ? lesson.topics : []
+  if (!topics.length) return [{ item: lesson, sourceIndex, topicIndex: -1, sourceWeekStart }]
+  return topics.map((topic, topicIndex) => ({ item: { ...lesson, topics: [topic] }, sourceIndex, topicIndex, sourceWeekStart }))
+}
+
 export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } = {}) {
   const days = Array.isArray(group.days) ? group.days : []
   const extraSlots = Array.isArray(group.extraSlots) ? group.extraSlots : []
@@ -22,8 +30,7 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
   const dayKey = item => item?.day || item?.name
   const weeks = (plan.weeksData || []).filter(week => week?.weekStart && (!week.hidden || includeHiddenWeeks))
   let lessonNumber = 0
-  // Grundlektioner som inte fick en plats i sin vecka väntar i kön och tas i nästa vecka med en ledig plats.
-  // Så går en klass med få lektioner i veckan igenom hela grundplaneringen. Inget missas.
+  // Enheter som inte fick en plats i sin vecka väntar i kön och tas i nästa vecka.
   let carry = []
   const out = []
   let lastWeek = null
@@ -43,28 +50,27 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
       const count = closure?.type === 'Halvdag' ? Math.max(0,scheduledCount - Math.max(1,Number(closure.cancelledLessons)||1)) : scheduledCount
       for (let n = 0; n < count; n++) slots.push({date:dateKey,day,slot:n+1,time:group.lessonTimes?.[day]?.[n] || ''})
     }
-    // Klassens platser fylls i grundens ordning, lektion för lektion över veckorna. Veckodagen visar bara var
-    // lektionen ligger i klassens vecka, den styr inte vilken lektion som kommer. Ingen lektion hoppas över.
+    // Klassens platser fylls i grundens ordning, moment för moment över veckorna. Veckodagen styr inte vilket moment som kommer.
     const queue = [
       ...carry,
-      ...source.map((item, sourceIndex) => ({ item, sourceIndex, sourceWeekStart: week.weekStart })),
+      ...source.flatMap((lesson, sourceIndex) => unitsOf(lesson, sourceIndex, week.weekStart)),
     ]
     slots.forEach((slot, index) => {
       const entry = queue.length ? queue.shift() : null
       lessonNumber++
       const lesson = entry ? entry.item : {name:'Lektion '+slot.slot,topics:[]}
-      out.push({...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry ? entry.sourceIndex : -1,sourceWeekStart:entry ? entry.sourceWeekStart : week.weekStart})
+      out.push({...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry ? entry.sourceIndex : -1,sourceTopicIndex:entry ? entry.topicIndex : -1,sourceWeekStart:entry ? entry.sourceWeekStart : week.weekStart})
     })
     carry = queue
   })
-  // Lektioner som fortfarande väntar efter sista veckan visas som extra i sista veckan, så att inget missas.
+  // Enheter som fortfarande väntar efter sista veckan visas som extra i sista veckan, så att inget missas.
   if (lastWeek && carry.length) {
     const mondayDate = monday(lastWeek.weekStart)
     carry.forEach(entry => {
       const day = DAYS.includes(dayKey(entry.item)) ? dayKey(entry.item) : DAYS[0]
       const date = iso(nextDate(mondayDate, DAYS.indexOf(day)))
       lessonNumber++
-      out.push({date,day,slot:0,time:'',lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || entry.item,weekNumber:lastWeek.weekNumber,weekTitle:lastWeek.title,weekStart:lastWeek.weekStart,index:out.length,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry.sourceIndex,sourceWeekStart:entry.sourceWeekStart,extraLesson:true})
+      out.push({date,day,slot:0,time:'',lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || entry.item,weekNumber:lastWeek.weekNumber,weekTitle:lastWeek.title,weekStart:lastWeek.weekStart,index:out.length,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry.sourceIndex,sourceTopicIndex:entry.topicIndex,sourceWeekStart:entry.sourceWeekStart,extraLesson:true})
     })
   }
   return out

@@ -62,6 +62,21 @@ const cases = [
     assert.deepEqual(perWeek.flat(), letters)
     assert.equal(slots.filter(s => s.extraLesson).length, 0, 'inga lektioner ska behöva visas som extra')
   }]),
+  ['moment flyttas: lektion 1 har A och B, klass med 1 moment i veckan får A, B, C, D, E i ordning', () => {
+    const tp = n => ({ name: n, pages: [], assignments: [], links: [] })
+    const weeksData = [0,1,2,3,4].map(i => { const d = new Date('2026-08-24T12:00:00'); d.setDate(d.getDate()+7*i); return { weekNumber: 35+i, weekStart: d.toISOString().slice(0,10), lessons: i === 0 ? [{name:'L1',day:'Måndag',topics:[tp('A'),tp('B')]},{name:'L2',day:'Tisdag',topics:[tp('C')]},{name:'L3',day:'Onsdag',topics:[tp('D')]},{name:'L4',day:'Torsdag',topics:[tp('E')]}] : [] } })
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, { name: 'T', startDate: '2026-08-17', days: ['Måndag'] })
+    const names = slots.map(s => s.lesson.topics?.[0]?.name).filter(Boolean)
+    assert.deepEqual(names, ['A','B','C','D','E'])
+  }],
+  ['moment: ändring i ett moment skrivs bara över det momentet, övriga moment ligger kvar', () => {
+    const tp = n => ({ name: n, pages: [], assignments: [], links: [] })
+    const weeksData = [{ weekNumber: 35, weekStart: '2026-08-24', lessons: [{name:'L1',day:'Måndag',topics:[tp('A'),tp('B')]}] }]
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, { name: 'T', startDate: '2026-08-17', days: ['Måndag','Tisdag'] })
+    const second = slots.find(s => s.lesson.topics?.[0]?.name === 'B')
+    assert.equal(second.sourceTopicIndex, 1)
+    assert.equal(second.sourceLessonIndex, 0)
+  }],
 ]
 let ok = 0
 for (const [name, fn] of cases) { try { fn(); ok++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '::', e.message.split('\n')[0]) } }

@@ -1425,7 +1425,13 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
       const topics = (clean.topics || []).filter(topic => !topic?.classMomentPlaceholder)
       const cleaned = { ...clean, topics }
       const existing = slot.sourceLessonIndex >= 0 ? target.lessons[slot.sourceLessonIndex] : null
-      if (existing) target.lessons[slot.sourceLessonIndex] = { ...existing, ...cleaned, day: existing.day, name: existing.name }
+      // Ett moment: ändringen ersätter bara det momentet i grundlektionen, övriga moment ligger kvar.
+      if (existing && slot.sourceTopicIndex >= 0 && Array.isArray(existing.topics)) {
+        const oldTopics = existing.topics
+        const at = slot.sourceTopicIndex
+        target.lessons[slot.sourceLessonIndex] = { ...existing, topics: [...oldTopics.slice(0, at), ...topics, ...oldTopics.slice(at + 1)] }
+      }
+      else if (existing) target.lessons[slot.sourceLessonIndex] = { ...existing, ...cleaned, day: existing.day, name: existing.name }
       else target.lessons.push({ ...cleaned, day: slot.day, name: cleaned.name || 'Lektion ' + (target.lessons.length + 1) })
       clearedKeys.push(String(slot.lessonNumber - 1))
     })
