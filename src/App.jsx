@@ -1372,7 +1372,7 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftW
   </>
 }
 
-function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, busy, saveStatus }) {
+function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWeeksData, onSave, busy, saveStatus }) {
   const [expanded, setExpanded] = useState(null)
   const [saving, setSaving] = useState(false)
   const [visibleWeekCount, setVisibleWeekCount] = useState(2)
@@ -1382,15 +1382,14 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
   const [classWeekOffset, setClassWeekOffset] = useState(0)
   const classHistory = useRef({ past: [], future: [] })
   const [, setClassHistoryVersion] = useState(0)
-  const applyClassOverrides = (overrides, record = true) => {
-    const current = (plan.classGroups || []).find(item => item.name === className)
-    if (!current) return
+  // All ändring i klassen skrivs till grundplaneringens veckor. Ångra och gör om gäller grundplaneringens data.
+  const applyGrundWeeks = (nextWeeks, record = true) => {
     if (record) {
-      classHistory.current.past.push(structuredClone(current.overrides || {}))
+      classHistory.current.past.push(structuredClone(plan.weeksData || []))
       if (classHistory.current.past.length > 60) classHistory.current.past.shift()
       classHistory.current.future = []
     }
-    onChangeClassGroups?.((plan.classGroups || []).map(g => g.name === className ? { ...g, overrides } : g))
+    onChangeWeeksData?.(nextWeeks)
     setClassHistoryVersion(n => n + 1)
   }
   // Klassens veckoinnehåll sparas automatiskt en kort stund efter senaste ändringen.
@@ -1401,16 +1400,41 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
   const undoClassLesson = () => {
     const previous = classHistory.current.past.pop()
     if (!previous) return
-    const current = (plan.classGroups || []).find(item => item.name === className)
-    classHistory.current.future.push(structuredClone(current?.overrides || {}))
-    applyClassOverrides(previous, false)
+    classHistory.current.future.push(structuredClone(plan.weeksData || []))
+    applyGrundWeeks(previous, false)
   }
   const redoClassLesson = () => {
     const next = classHistory.current.future.pop()
     if (!next) return
+    classHistory.current.past.push(structuredClone(plan.weeksData || []))
+    applyGrundWeeks(next, false)
+  }
+  // Skriver klassens ändring till grundlektionen den hör till. Platsens egen överskrivning tas bort, så att grunden gäller.
+  const writeClassChangesToGrund = (weekStart, changes, onlyIndex = null) => {
+    const slots = scheduled.filter(item => item.weekStart === weekStart)
+    const grundWeeks = (plan.weeksData || []).map(week => ({ ...week, lessons: Array.isArray(week.lessons) ? [...week.lessons] : [] }))
+    const target = grundWeeks.find(week => week.weekStart === weekStart)
+    if (!target) return
+    const clearedKeys = []
+    ;(changes.lessons || []).forEach((lesson, i) => {
+      if (onlyIndex !== null && i !== onlyIndex) return
+      const slot = slots[i]
+      if (!slot) return
+      const { date: _date, ...clean } = lesson
+      const topics = (clean.topics || []).filter(topic => !topic?.classMomentPlaceholder)
+      const cleaned = { ...clean, topics }
+      const existing = slot.sourceLessonIndex >= 0 ? target.lessons[slot.sourceLessonIndex] : null
+      if (existing) target.lessons[slot.sourceLessonIndex] = { ...existing, ...cleaned, day: existing.day, name: existing.name }
+      else target.lessons.push({ ...cleaned, day: slot.day, name: cleaned.name || 'Lektion ' + (target.lessons.length + 1) })
+      clearedKeys.push(String(slot.lessonNumber - 1))
+    })
+    applyGrundWeeks(grundWeeks)
     const current = (plan.classGroups || []).find(item => item.name === className)
-    classHistory.current.past.push(structuredClone(current?.overrides || {}))
-    applyClassOverrides(next, false)
+    if (current?.overrides && clearedKeys.some(key => key in current.overrides)) {
+      const overrides = { ...current.overrides }
+      clearedKeys.forEach(key => { delete overrides[key] })
+      onChangeClassGroups?.((plan.classGroups || []).map(g => g.name === className ? { ...g, overrides } : g))
+    }
   }
   const group = (plan.classGroups || []).find(item => item.name === className)
   const scheduled = useMemo(() => group ? buildClassSchedule(plan, group, { includeHiddenWeeks: true }) : [], [plan, group])
@@ -1441,7 +1465,7 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
         <button type="button" className="secondary" onClick={()=>setExpandedFullWeek(week.weekStart)} aria-label={`Öppna hela vecka ${calendarWeekNumber(week.weekStart)}`}>Öppna hela veckan</button>
         <ScaledWeek fitHeight={!showAllClassWeeks}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {calendarWeekNumber(week.weekStart)}</h2><span>{week.chapter}</span></div>
-          <LessonDetails week={week} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{const slots=scheduled.filter(item=>item.weekStart===week.weekStart);const overrides={...(group.overrides||{})};(changes.lessons||[]).forEach((lesson,i)=>{const slot=slots[i];if(!slot)return;const key=String(slot.lessonNumber-1);overrides[key]={...(overrides[key]||{}),lesson}});applyClassOverrides(overrides);scheduleClassAutoSave()}} />
+          <LessonDetails week={week} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{writeClassChangesToGrund(week.weekStart,changes);scheduleClassAutoSave()}} />
         </article></ScaledWeek>
       </div>
     </div>)}</div>
@@ -1450,32 +1474,13 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onSave, bu
         <div className="class-full-week-header" style={{flexShrink:0,display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><div className="week-modal-navigation" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:6,flex:"1",minWidth:0,flexWrap:"wrap"}}><button type="button" aria-label="Föregående vecka" onClick={()=>{const d=new Date(expandedFullWeek+"T12:00:00");d.setDate(d.getDate()-7);setExpandedFullWeek([d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"));setClassWeekOffset(v=>v-1)}}>◀</button>{[-1,0,1].map(offset=>{const date=new Date(expandedFullWeek+"T12:00:00");date.setDate(date.getDate()+7*offset);const start=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");return <button key={offset} type="button" className={offset===0?"current":"adjacent"} aria-current={offset===0?"date":undefined} onClick={()=>{if(offset){setExpandedFullWeek(start);setClassWeekOffset(v=>v+offset)}}}>Vecka {calendarWeekNumber(start)}</button>})}<button type="button" aria-label="Nästa vecka" onClick={()=>{const d=new Date(expandedFullWeek+"T12:00:00");d.setDate(d.getDate()+7);setExpandedFullWeek([d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"));setClassWeekOffset(v=>v+1)}}>▶</button></div><button type="button" className="class-week-header-return" aria-label="Stäng veckan och återgå till klassvyn" onClick={()=>{setExpandedFullWeek(null);void onSave?.()}}>✕</button></div>
         <ClassWeekFit><article className="calendar-inline-week" style={{backgroundColor:weekColor(expandedFullWeek)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {calendarWeekNumber(expandedFullWeek)}</h2><span>{weeks.find(w=>w.weekStart===expandedFullWeek)?.chapter}</span></div>
-          <LessonDetails week={weeks.find(w=>w.weekStart===expandedFullWeek)} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{
-            const slots=scheduled.filter(item=>item.weekStart===expandedFullWeek)
-            const overrides={...(group.overrides||{})}
-            ;(changes.lessons||[]).forEach((lesson,i)=>{
-              const slot=slots[i];if(!slot)return
-              const key=String(slot.lessonNumber-1)
-              overrides[key]={...(overrides[key]||{}),lesson}
-            })
-            applyClassOverrides(overrides)
-          }}/>
+          <LessonDetails week={weeks.find(w=>w.weekStart===expandedFullWeek)} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{ writeClassChangesToGrund(expandedFullWeek, changes) }}/>
         </article></ClassWeekFit>
       </section>
     </div>, document.body)}
     {expanded && <div className="calendar-lesson-modal-backdrop" role="presentation"><section className="calendar-lesson-modal" role="dialog" aria-modal="true" aria-label="Redigera klassens lektion">
       <div className="calendar-lesson-modal-header"><h3>Vecka {calendarWeekNumber(expanded.weekStart)}{expanded.lessonIndex!==null?' · Lektion '+(expanded.lessonIndex+1):''} · {className}</h3><button type="button" onClick={()=>setExpanded(null)}>Stäng</button></div>
-      <LessonDetails week={weeks.find(w=>w.weekStart===expanded.weekStart)} entryType={plan.entryType||'lektion'} onlyLessonIndex={expanded.lessonIndex} onPreviousLesson={expanded.lessonIndex !== null ? ()=>setExpanded(current=>({...current,lessonIndex:Math.max(0,current.lessonIndex-1)})) : undefined} onNextLesson={expanded.lessonIndex !== null ? ()=>setExpanded(current=>({...current,lessonIndex:Math.min((weeks.find(w=>w.weekStart===current.weekStart)?.lessons?.length||1)-1,current.lessonIndex+1)})) : undefined} lessonCount={weeks.find(w=>w.weekStart===expanded.weekStart)?.lessons?.length||0} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{
-        const slots=scheduled.filter(item=>item.weekStart===expanded.weekStart)
-        const overrides={...(group.overrides||{})}
-        ;(changes.lessons||[]).forEach((lesson,i)=>{
-          if (expanded.lessonIndex !== null && i !== expanded.lessonIndex) return
-          const slot=slots[i];if(!slot)return
-          const key=String(slot.lessonNumber-1)
-          overrides[key]={...(overrides[key]||{}),lesson}
-        })
-        applyClassOverrides(overrides)
-      }}/>
+      <LessonDetails week={weeks.find(w=>w.weekStart===expanded.weekStart)} entryType={plan.entryType||'lektion'} onlyLessonIndex={expanded.lessonIndex} onPreviousLesson={expanded.lessonIndex !== null ? ()=>setExpanded(current=>({...current,lessonIndex:Math.max(0,current.lessonIndex-1)})) : undefined} onNextLesson={expanded.lessonIndex !== null ? ()=>setExpanded(current=>({...current,lessonIndex:Math.min((weeks.find(w=>w.weekStart===current.weekStart)?.lessons?.length||1)-1,current.lessonIndex+1)})) : undefined} lessonCount={weeks.find(w=>w.weekStart===expanded.weekStart)?.lessons?.length||0} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{ writeClassChangesToGrund(expanded.weekStart, changes, expanded.lessonIndex) }}/>
       <div className="calendar-lesson-modal-footer"><button type="button" className="class-lesson-done-icon" aria-label="Klar – spara lektionen" title="Klar – spara lektionen" disabled={saving||busy} onClick={async()=>{setSaving(true);try{const ok=await onSave?.();if(ok===true)setExpanded(null)}finally{setSaving(false)}}}>{saving||busy?"…":"✓"}</button>{saveStatus && <span role="status">{saveStatus}</span>}</div>
     </section></div>}
   </section>
@@ -3538,7 +3543,7 @@ const addNewTeacherWeek = () => setPlan(p => {
 
     
 
-    {selectedId && !calendarOpen && teacherTab === "arsplan" && editingClassView && <ClassTwoWeekCalendar plan={classSchedulePlan} className={editingClassView} onChangeClassGroups={groups=>setPlan(previous=>({...previous,classGroups:groups}))} onSave={()=>save(false)} busy={busy} saveStatus={status} />}
+    {selectedId && !calendarOpen && teacherTab === "arsplan" && editingClassView && <ClassTwoWeekCalendar plan={classSchedulePlan} className={editingClassView} onChangeClassGroups={groups=>setPlan(previous=>({...previous,classGroups:groups}))} onChangeWeeksData={weeksData=>setPlan(previous=>({...previous,weeksData}))} onSave={()=>save(false)} busy={busy} saveStatus={status} />}
     {selectedId && !calendarOpen && teacherTab === "arsplan" && !editingClassView && <div className="expanded-weeks-inline">
     
 <section className="card teacher-year-review">

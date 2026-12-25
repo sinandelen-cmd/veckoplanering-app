@@ -45,7 +45,35 @@ async function openClassWeek(moments, label) {
 }
 const before = await openClassWeek([{ name: 'Bråk och decimaltal', pages: ['12-14'], assignments: ['Uppgift 1-5'] }], 'fore')
 const after = await openClassWeek([{ name: 'Bråk och decimaltal', pages: ['12-14'], assignments: ['Uppgift 1-5'] }, { name: 'Procent', pages: ['20-22'], assignments: ['Uppgift 6-9'] }], 'efter')
+// Klass till grund: en ändring i klass 8A ska skrivas till grundplaneringen, inte till en klassöverskrivning.
+async function editInClass() {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 })
+  const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept())
+  await page.route(/^https?:\/\/(?!localhost)/, r => r.abort())
+  await page.addInitScript(seed => { localStorage.setItem('fake-session', 'on'); localStorage.setItem('fake-seed', seed) }, JSON.stringify({ veckoplanering: [rowFor([{ name: 'Bråk och decimaltal', pages: ['12-14'], assignments: ['Uppgift 1-5'] }])] }))
+  await page.goto('http://localhost:5220/', { waitUntil: 'networkidle' })
+  await page.getByText('Mina planeringar').first().click()
+  await page.locator('button.library-folder:visible', { hasText: 'Grundskola' }).first().evaluate(e => e.click()); await page.waitForTimeout(300)
+  await page.locator('button.library-folder:visible', { hasText: 'Matematik' }).first().evaluate(e => e.click()); await page.waitForTimeout(300)
+  await page.locator('button.library-course-open:visible').first().evaluate(e => e.click())
+  await page.waitForSelector('.class-real-week-column', { timeout: 20000 })
+  await page.locator('button', { hasText: /^8A$/ }).first().evaluate(e => e.click())
+  await page.waitForTimeout(1500)
+  await page.locator('button', { hasText: 'Visa alla veckor' }).first().evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(800)
+  const idx = await page.evaluate(() => [...document.querySelectorAll('input,textarea')].findIndex(e => e.value === 'Bråk och decimaltal'))
+  assert.ok(idx >= 0, 'momentet Bråk och decimaltal finns inte i klassvyn')
+  await page.locator('input,textarea').nth(idx).fill('Bråk i klassen')
+  await page.waitForTimeout(3500)
+  const saved = await page.evaluate(() => JSON.parse(window.__fake.store.veckoplanering.find(r => r.id === 'synk').content))
+  await page.close()
+  return { saved, errors }
+}
+const edited = await editInClass()
 const checks = [
+  ['klass: ändring skrivs till grundplaneringen', () => assert.equal(edited.saved.weeksData[1].lessons[0].topics[0].name, 'Bråk i klassen')],
+  ['klass: ingen klassöverskrivning skapas för ändringen', () => assert.equal(Object.keys(edited.saved.classGroups[0].overrides || {}).length, 0)],
+  ['klass: inga sidfel', () => assert.deepEqual(edited.errors, [])],
   ['före: bråk syns i 8A', () => assert.match(before, /Bråk och decimaltal/)],
   ['efter: nytt moment Procent syns i 8A', () => assert.match(after, /Procent/)],
   ['efter: sidor för nytt moment syns', () => assert.match(after, /20-22/)],
