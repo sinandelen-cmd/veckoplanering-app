@@ -30,6 +30,21 @@ const cases = [
     const slots = buildClassSchedule(plan(three), { name: '8A', startDate: '2026-08-17', days: [] })
     assert.deepEqual(topicsOf(slots).sort(), ['Bråk', 'Negativa tal', 'Procent'])
   }],
+  ['klass med en lektion i veckan: alla fem grundlektioner kommer med under fem veckor', () => {
+    const five = [lesson('Måndag','Lektion 1'), lesson('Tisdag','Lektion 2'), lesson('Onsdag','Lektion 3'), lesson('Torsdag','Lektion 4'), lesson('Fredag','Lektion 5')]
+    const weeksData = [0,1,2,3,4].map(i => { const d = new Date('2026-08-24T12:00:00'); d.setDate(d.getDate()+7*i); return { weekNumber: 35+i, weekStart: d.toISOString().slice(0,10), lessons: i === 0 ? five : [] } })
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, { name: 'T', startDate: '2026-08-17', days: ['Måndag'] })
+    const perWeek = weeksData.map(w => slots.filter(s => s.weekStart === w.weekStart).map(s => s.lesson.topics?.[0]?.name).filter(Boolean))
+    assert.deepEqual(perWeek.map(w => w.length), [1,1,1,1,1])
+    assert.deepEqual(perWeek.flat(), ['Lektion 1','Lektion 2','Lektion 3','Lektion 4','Lektion 5'])
+  }],
+  ['väntande lektion visas i den vecka den tas, och skrivs tillbaka till sin grundvecka', () => {
+    const weeksData = [{ weekStart: '2026-08-24', weekNumber: 35, lessons: [lesson('Måndag','A'), lesson('Tisdag','B')] }, { weekStart: '2026-08-31', weekNumber: 36, lessons: [] }]
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, { name: 'T', startDate: '2026-08-17', days: ['Måndag'] })
+    const second = slots.find(s => s.lesson.topics?.[0]?.name === 'B')
+    assert.equal(second.weekStart, '2026-08-31')
+    assert.equal(second.sourceWeekStart, '2026-08-24')
+  }],
 ]
 let ok = 0
 for (const [name, fn] of cases) { try { fn(); ok++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '::', e.message.split('\n')[0]) } }

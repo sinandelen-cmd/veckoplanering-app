@@ -1413,13 +1413,14 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   const writeClassChangesToGrund = (weekStart, changes, onlyIndex = null) => {
     const slots = scheduled.filter(item => item.weekStart === weekStart)
     const grundWeeks = (plan.weeksData || []).map(week => ({ ...week, lessons: Array.isArray(week.lessons) ? [...week.lessons] : [] }))
-    const target = grundWeeks.find(week => week.weekStart === weekStart)
-    if (!target) return
     const clearedKeys = []
     ;(changes.lessons || []).forEach((lesson, i) => {
       if (onlyIndex !== null && i !== onlyIndex) return
       const slot = slots[i]
       if (!slot) return
+      // Ändringen skrivs till grundveckan som lektionen kommer från, även när den väntat på en senare vecka i klassen.
+      const target = grundWeeks.find(week => week.weekStart === (slot.sourceWeekStart || weekStart))
+      if (!target) return
       const { date: _date, ...clean } = lesson
       const topics = (clean.topics || []).filter(topic => !topic?.classMomentPlaceholder)
       const cleaned = { ...clean, topics }
