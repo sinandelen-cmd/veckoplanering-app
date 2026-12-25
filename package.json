@@ -32,7 +32,8 @@
     "test:real-weeks": "node tests/real/real-weeks.mjs",
     "test:real-structure": "node tests/real/real-structure.mjs",
     "test:ui:paste-sources": "node tests/ui/ui-paste-sources.mjs",
-    "test:ui:import-files": "node tests/ui/ui-import-files.mjs"
+    "test:ui:import-files": "node tests/ui/ui-import-files.mjs",
+    "test:ui:class-sync": "node tests/ui/ui-class-sync.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
