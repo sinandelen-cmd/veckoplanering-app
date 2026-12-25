@@ -42,7 +42,7 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
     // Äldre planeringar utan veckodag placeras i ordning, som tidigare.
     const dayKey = item => item?.day || item?.name
     const hasDayKeys = source.some(item => DAYS.includes(dayKey(item)))
-    return slots.map((slot, index) => {
+    const mapped = slots.map((slot, index) => {
       const lesson = hasDayKeys
         ? (source.filter(item => dayKey(item) === slot.day)[slot.slot - 1] || {name:'Lektion '+slot.slot,topics:[]})
         : (source[index] || {name:'Lektion '+(index+1),topics:[]})
@@ -52,6 +52,18 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
       const sourceLessonIndex = hasDayKeys ? (sameDay[slot.slot - 1]?.i ?? -1) : (index < source.length ? index : -1)
       return {...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex}
     })
+    // Inget moment i grundplaneringen ska missas: grundlektioner som inte fick en plats i klassens schema visas ändå,
+    // på sin egen veckodag, markerade som extra.
+    const usedSources = new Set(mapped.map(item => item.sourceLessonIndex))
+    const extras = []
+    source.forEach((item, sourceIndex) => {
+      if (usedSources.has(sourceIndex)) return
+      const day = DAYS.includes(dayKey(item)) ? dayKey(item) : DAYS[0]
+      const date = iso(nextDate(mondayDate, DAYS.indexOf(day)))
+      lessonNumber++
+      extras.push({date,day,slot:0,time:'',lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || item,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index:mapped.length+extras.length,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:sourceIndex,extraLesson:true})
+    })
+    return [...mapped, ...extras]
   })
 }
 
