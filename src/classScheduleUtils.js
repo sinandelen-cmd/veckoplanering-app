@@ -30,6 +30,7 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
   const dayKey = item => item?.day || item?.name
   const weeks = (plan.weeksData || []).filter(week => week?.weekStart && (!week.hidden || includeHiddenWeeks))
   let lessonNumber = 0
+  let unitCounter = 0
   // Enheter som inte fick en plats i sin vecka väntar i kön och tas i nästa vecka.
   let carry = []
   const out = []
@@ -53,13 +54,13 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
     // Klassens platser fylls i grundens ordning, moment för moment över veckorna. Veckodagen styr inte vilket moment som kommer.
     const queue = [
       ...carry,
-      ...source.flatMap((lesson, sourceIndex) => unitsOf(lesson, sourceIndex, week.weekStart)),
+      ...source.flatMap((lesson, sourceIndex) => unitsOf(lesson, sourceIndex, week.weekStart)).map(entry => ({ ...entry, globalIndex: ++unitCounter })),
     ]
     slots.forEach((slot, index) => {
       const entry = queue.length ? queue.shift() : null
       lessonNumber++
       const lesson = entry ? entry.item : {name:'Lektion '+slot.slot,topics:[]}
-      out.push({...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry ? entry.sourceIndex : -1,sourceTopicIndex:entry ? entry.topicIndex : -1,sourceWeekStart:entry ? entry.sourceWeekStart : week.weekStart})
+      out.push({...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry ? entry.sourceIndex : -1,sourceTopicIndex:entry ? entry.topicIndex : -1,sourceWeekStart:entry ? entry.sourceWeekStart : week.weekStart,momentIndex:entry ? entry.globalIndex : 0})
     })
     carry = queue
   })
@@ -70,8 +71,10 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
       const day = DAYS.includes(dayKey(entry.item)) ? dayKey(entry.item) : DAYS[0]
       const date = iso(nextDate(mondayDate, DAYS.indexOf(day)))
       lessonNumber++
-      out.push({date,day,slot:0,time:'',lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || entry.item,weekNumber:lastWeek.weekNumber,weekTitle:lastWeek.title,weekStart:lastWeek.weekStart,index:out.length,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry.sourceIndex,sourceTopicIndex:entry.topicIndex,sourceWeekStart:entry.sourceWeekStart,extraLesson:true})
+      out.push({date,day,slot:0,time:'',lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || entry.item,weekNumber:lastWeek.weekNumber,weekTitle:lastWeek.title,weekStart:lastWeek.weekStart,index:out.length,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry.sourceIndex,sourceTopicIndex:entry.topicIndex,sourceWeekStart:entry.sourceWeekStart,extraLesson:true,momentIndex:entry.globalIndex})
     })
   }
+  // Momenten räknas i grundens ordning. momentTotal är antalet moment i hela planen.
+  out.forEach(item => { item.momentTotal = unitCounter })
   return out
 }
