@@ -1337,6 +1337,14 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftW
       <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${shownText}`}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
         <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
+        {onShiftWeeks && week.weekStart && <label className="grund-week-number">Veckonummer <input type="number" min="1" max="53" defaultValue={number} key={`${week.weekStart}-${number}`} aria-label={`Ändra veckonummer, nu vecka ${number}. Flyttar även senare veckor och klassens veckor`} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} onBlur={event => {
+          const target = Number(event.target.value)
+          if (!Number.isInteger(target) || target < 1 || target > 53 || target === number) { event.target.value = number; return }
+          const delta = target - number
+          const laterWeeks = (plan.weeksData || []).filter(item => item.weekStart && item.weekStart >= week.weekStart).length
+          if (!window.confirm(`Flytta vecka ${number} till vecka ${target}? ${laterWeeks} veckor flyttas ${delta > 0 ? 'fram' : 'bak'} ${Math.abs(delta)} vecka/veckor, även klassens veckor.`)) { event.target.value = number; return }
+          onShiftWeeks(index, addWeeks(week.weekStart, delta))
+        }} /></label>}
         {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
         <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {shownText}</h2><span>{week.chapter}</span></div>
