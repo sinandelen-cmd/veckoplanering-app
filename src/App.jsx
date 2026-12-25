@@ -1460,7 +1460,9 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
     const slots = scheduled.filter(item => item.weekStart === start)
     return {...(source || {}), weekStart:start, weekNumber:calendarWeekNumber(start), slotDays:slots.map(item => item.day), lessons:slots.map(item => {
       const text = item.override?.text
-      return item.override?.lesson || (text != null ? {...item.lesson,name:text,topics:[]} : item.lesson)
+      const shown = item.override?.lesson || (text != null ? {...item.lesson,name:text,topics:[]} : item.lesson)
+      // Rubriken visar klassens egen veckodag för platsen, inte grundlektionens dag för momentet.
+      return {...shown, day: item.day}
     }), chapter:source?.chapter || ''}
   })
   if (!group) return null
