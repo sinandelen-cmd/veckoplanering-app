@@ -43,20 +43,14 @@ export function buildClassSchedule(plan, group, { includeHiddenWeeks = false } =
       const count = closure?.type === 'Halvdag' ? Math.max(0,scheduledCount - Math.max(1,Number(closure.cancelledLessons)||1)) : scheduledCount
       for (let n = 0; n < count; n++) slots.push({date:dateKey,day,slot:n+1,time:group.lessonTimes?.[day]?.[n] || ''})
     }
-    // Lektioner med veckodag placeras på samma veckodag i klassen när det går. Äldre planeringar utan veckodag placeras i ordning.
-    const hasDayKeys = source.some(item => DAYS.includes(dayKey(item)))
+    // Klassens platser fylls i grundens ordning, lektion för lektion över veckorna. Veckodagen visar bara var
+    // lektionen ligger i klassens vecka, den styr inte vilken lektion som kommer. Ingen lektion hoppas över.
     const queue = [
-      ...carry.map(entry => ({ ...entry, carried: true })),
-      ...source.map((item, sourceIndex) => ({ item, sourceIndex, sourceWeekStart: week.weekStart, carried: false })),
+      ...carry,
+      ...source.map((item, sourceIndex) => ({ item, sourceIndex, sourceWeekStart: week.weekStart })),
     ]
     slots.forEach((slot, index) => {
-      // Ordning: väntande lektion med samma veckodag, sedan lektion med samma veckodag i den här veckan,
-      // sedan äldsta väntande lektion. Utan veckodagar tar platsen den första väntande i tur och ordning.
-      let pick = hasDayKeys ? queue.findIndex(entry => entry.carried && dayKey(entry.item) === slot.day) : -1
-      if (pick < 0 && hasDayKeys) pick = queue.findIndex(entry => !entry.carried && dayKey(entry.item) === slot.day)
-      if (pick < 0) pick = queue.findIndex(entry => entry.carried)
-      if (pick < 0 && !hasDayKeys && queue.length) pick = 0
-      const entry = pick >= 0 ? queue.splice(pick, 1)[0] : null
+      const entry = queue.length ? queue.shift() : null
       lessonNumber++
       const lesson = entry ? entry.item : {name:'Lektion '+slot.slot,topics:[]}
       out.push({...slot,lesson:group.overrides?.[String(lessonNumber-1)]?.lesson || lesson,weekNumber:week.weekNumber,weekTitle:week.title,weekStart:week.weekStart,index,lessonNumber,override:group.overrides?.[String(lessonNumber-1)] || null,sourceLessonIndex:entry ? entry.sourceIndex : -1,sourceWeekStart:entry ? entry.sourceWeekStart : week.weekStart})

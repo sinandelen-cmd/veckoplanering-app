@@ -45,6 +45,23 @@ const cases = [
     assert.equal(second.weekStart, '2026-08-31')
     assert.equal(second.sourceWeekStart, '2026-08-24')
   }],
+  ...[1, 2, 3, 4].map(n => [`klass med ${n} lektion${n > 1 ? 'er' : ''} i veckan: grundens fem lektioner kommer med i ordning, inget missas`, () => {
+    // Grunden har fem lektioner i vecka 35 (A–E) och inget i de andra veckorna.
+    const letters = ['A', 'B', 'C', 'D', 'E']
+    const dayNames = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag']
+    const five = letters.map((l, i) => lesson(dayNames[i], l))
+    const weeksData = [0, 1, 2, 3, 4].map(i => { const d = new Date('2026-08-24T12:00:00'); d.setDate(d.getDate() + 7 * i); return { weekNumber: 35 + i, weekStart: d.toISOString().slice(0, 10), lessons: i === 0 ? five : [] } })
+    const days = dayNames.slice(0, n)
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, { name: 'T', startDate: '2026-08-17', days })
+    const perWeek = weeksData.map(w => slots.filter(s => s.weekStart === w.weekStart && s.lesson.topics?.[0]?.name).map(s => s.lesson.topics[0].name))
+    // Varje vecka tar så många lektioner som klassen har i schemat, tills grunden är slut.
+    const expectedCounts = []
+    let left = 5
+    for (let w = 0; w < 5; w++) { const take = Math.min(n, left); expectedCounts.push(take); left -= take }
+    assert.deepEqual(perWeek.map(w => w.length), expectedCounts)
+    assert.deepEqual(perWeek.flat(), letters)
+    assert.equal(slots.filter(s => s.extraLesson).length, 0, 'inga lektioner ska behöva visas som extra')
+  }]),
 ]
 let ok = 0
 for (const [name, fn] of cases) { try { fn(); ok++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '::', e.message.split('\n')[0]) } }
