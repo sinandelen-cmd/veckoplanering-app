@@ -70,8 +70,8 @@ for (const scenario of Object.keys(SCENARIOS)) {
   if (CLASS_SCENARIOS.includes(scenario)) {
     const dayLabels = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag']
     const shown = dayLabels.filter(day => pdfText.includes(day + '·'))
-    const expectedDays = CLASS_DAYS.filter(day => shown.includes(day))
-    report(`[${scenario}] Klassvy visar bara klassens veckodagar`, shown.length === CLASS_DAYS.length && shown.every(day => CLASS_DAYS.includes(day)), `visade=${shown.join(',')}`)
+    const DAYS_ALL = ['Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag']
+    report(`[${scenario}] Klassvy visar klassens veckodagar, extra moment får egen veckodag`, CLASS_DAYS.every(day => shown.includes(day)) && shown.every(day => DAYS_ALL.includes(day)), `visade=${shown.join(',')}`)
   }
   report(`[${scenario}] alla moment finns i PDF:en`, missing.length === 0, `saknas=${missing.length}`)
   report(`[${scenario}] inga dubbletter i PDF:en (mätcontainern skrivs inte ut)`, duplicated.length === 0, `dubbletter=${duplicated.length}`)

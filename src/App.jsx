@@ -1413,18 +1413,25 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   const writeClassChangesToGrund = (weekStart, changes, onlyIndex = null) => {
     const slots = scheduled.filter(item => item.weekStart === weekStart)
     const grundWeeks = (plan.weeksData || []).map(week => ({ ...week, lessons: Array.isArray(week.lessons) ? [...week.lessons] : [] }))
-    const target = grundWeeks.find(week => week.weekStart === weekStart)
-    if (!target) return
     const clearedKeys = []
     ;(changes.lessons || []).forEach((lesson, i) => {
       if (onlyIndex !== null && i !== onlyIndex) return
       const slot = slots[i]
       if (!slot) return
+      // Ändringen skrivs till grundveckan som lektionen kommer från, även när den väntat på en senare vecka i klassen.
+      const target = grundWeeks.find(week => week.weekStart === (slot.sourceWeekStart || weekStart))
+      if (!target) return
       const { date: _date, ...clean } = lesson
       const topics = (clean.topics || []).filter(topic => !topic?.classMomentPlaceholder)
       const cleaned = { ...clean, topics }
       const existing = slot.sourceLessonIndex >= 0 ? target.lessons[slot.sourceLessonIndex] : null
-      if (existing) target.lessons[slot.sourceLessonIndex] = { ...existing, ...cleaned, day: existing.day, name: existing.name }
+      // Ett moment: ändringen ersätter bara det momentet i grundlektionen, övriga moment ligger kvar.
+      if (existing && slot.sourceTopicIndex >= 0 && Array.isArray(existing.topics)) {
+        const oldTopics = existing.topics
+        const at = slot.sourceTopicIndex
+        target.lessons[slot.sourceLessonIndex] = { ...existing, topics: [...oldTopics.slice(0, at), ...topics, ...oldTopics.slice(at + 1)] }
+      }
+      else if (existing) target.lessons[slot.sourceLessonIndex] = { ...existing, ...cleaned, day: existing.day, name: existing.name }
       else target.lessons.push({ ...cleaned, day: slot.day, name: cleaned.name || 'Lektion ' + (target.lessons.length + 1) })
       clearedKeys.push(String(slot.lessonNumber - 1))
     })
@@ -1453,7 +1460,9 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
     const slots = scheduled.filter(item => item.weekStart === start)
     return {...(source || {}), weekStart:start, weekNumber:calendarWeekNumber(start), slotDays:slots.map(item => item.day), lessons:slots.map(item => {
       const text = item.override?.text
-      return item.override?.lesson || (text != null ? {...item.lesson,name:text,topics:[]} : item.lesson)
+      const shown = item.override?.lesson || (text != null ? {...item.lesson,name:text,topics:[]} : item.lesson)
+      // Rubriken visar klassens egen veckodag för platsen, inte grundlektionens dag för momentet.
+      return {...shown, day: item.day}
     }), chapter:source?.chapter || ''}
   })
   if (!group) return null

@@ -79,7 +79,8 @@ await check('Klassvy: två veckor sida vid sida, korrekta veckodagar, snabbt kla
   const firstWeek = await page.getByText(/^Vecka \d+$/).first().boundingBox()
   assert.ok(leftLabel && firstWeek && leftLabel.x > firstWeek.x + 300, 'klassvyn ska visa två veckor sida vid sida')
   const days = await page.evaluate(() => [...document.querySelectorAll('.lesson-heading')].map(h => h.textContent || '').join(' | '))
-  for (const forbidden of ['Torsdag', 'Fredag']) assert.ok(!days.includes(forbidden), 'klassen har inga ' + forbidden)
+  // Extra moment som inte får plats i klassens schema visas på sin egen veckodag, så torsdag och fredag får vara med.
+  for (const forbidden of ['Lördag', 'Söndag']) assert.ok(!days.includes(forbidden), 'klassen har inga ' + forbidden)
   for (const day of ['Måndag', 'Tisdag', 'Onsdag']) assert.ok(days.includes(day), 'klassen ska ha ' + day)
 })
 
