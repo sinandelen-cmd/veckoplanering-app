@@ -1463,6 +1463,8 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   }
   const group = (plan.classGroups || []).find(item => item.name === className)
   const scheduled = useMemo(() => group ? buildClassSchedule(plan, group, { includeHiddenWeeks: true }) : [], [plan, group])
+  // Veckan där grundplaneringens första moment ligger i klassen.
+  const startsPlanning = weekStart => scheduled.some(item => item.weekStart === weekStart && item.momentIndex === 1)
   // Vilka moment klassen går igenom den veckan, till exempel "Moment 1–2 av 5".
   const momentRange = weekStart => {
     const items = scheduled.filter(item => item.weekStart === weekStart && item.momentIndex > 0)
@@ -1496,7 +1498,7 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   return <section className="class-real-two-weeks" aria-label={className+' – '+visibleWeekCount+' veckor'}>
     <div className="class-real-two-weeks-header"><div className="class-week-count-controls" role="group" aria-label="Antal veckor att visa">{[2].map(n=><button key={n} type="button" className={!showAllClassWeeks&&visibleWeekCount===n?"active":""} aria-pressed={!showAllClassWeeks&&visibleWeekCount===n} onClick={()=>{setShowAllClassWeeks(false);setVisibleWeekCount(n)}}>{n} {n===1?"vecka":"veckor"}</button>)}<button type="button" className={showAllClassWeeks?"active":""} aria-pressed={showAllClassWeeks} onClick={()=>setShowAllClassWeeks(v=>!v)}>{showAllClassWeeks?'Visa två veckor':'Visa alla veckor'}</button></div></div>
     <div className={"class-real-two-weeks-grid"+(showAllClassWeeks?" class-real-stack":"")} style={{"--class-week-columns":showAllClassWeeks?1:visibleWeekCount}}>{weeks.map((week,_i)=><div className="class-real-week-column" key={week.weekStart}>
-      <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering==='loepande' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}</strong>
+      <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering==='loepande' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}{startsPlanning(week.weekStart) ? ' · Planeringen startar här' : ''}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
         <button type="button" className="secondary" onClick={()=>setExpandedFullWeek(week.weekStart)} aria-label={`Öppna hela vecka ${calendarWeekNumber(week.weekStart)}`}>Öppna hela veckan</button>
         <ScaledWeek fitHeight={!showAllClassWeeks}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
