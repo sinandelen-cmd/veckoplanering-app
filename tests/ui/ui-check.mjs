@@ -51,14 +51,13 @@ await page.getByText('Testämne', { exact: false }).first().click().catch(() => 
 await page.getByText('Fiktiv testplanering').first().click()
 await page.waitForSelector('.week-card', { timeout: 10000 })
 
-await check('Grundplanering (översikt): två veckor sida vid sida', async () => {
+await check('Grundplanering (översikt): en helvecka i taget, i full bredd', async () => {
   // Startläget är tvåveckorsvyn. Om en tidigare kontroll har öppnat alla veckor, gå tillbaka först.
   await page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 1500 }).catch(() => {})
   await page.waitForTimeout(500)
   const cards = await page.$$eval('.week-card', els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) } }).filter(c => c.w > 0))
-  assert.equal(cards.length, 2, 'två veckokort förväntas')
-  assert.ok(Math.abs(cards[0].y - cards[1].y) < 5, 'korten ska ligga på samma rad')
-  assert.ok(cards[1].x > cards[0].x + cards[0].w, 'andra veckan ska ligga till höger om den första')
+  assert.equal(cards.length, 1, 'ett veckokort förväntas, fick ' + cards.length)
+  assert.ok(cards[0].w > 500, 'veckan ska vara i full bredd')
 })
 
 await check('Moment, Sida och Uppgift ligger på samma rad i en lektion', async () => {
@@ -69,15 +68,15 @@ await check('Moment, Sida och Uppgift ligger på samma rad i en lektion', async 
   assert.ok(aligned)
 })
 
-await check('Klassvy: två veckor sida vid sida, korrekta veckodagar, snabbt klassbyte', async () => {
+await check('Klassvy: en helvecka i taget, korrekta veckodagar, snabbt klassbyte', async () => {
   const t0 = Date.now()
   await page.getByRole('button', { name: /^7A/ }).first().click()
   await page.waitForSelector('text=Nuvarande vecka', { timeout: 5000 })
   const switchMs = Date.now() - t0
   assert.ok(switchMs < 2000, 'klassbyte tog ' + switchMs + ' ms')
-  const leftLabel = await page.getByText('Nuvarande vecka').first().boundingBox()
-  const firstWeek = await page.getByText(/^Vecka \d+$/).first().boundingBox()
-  assert.ok(leftLabel && firstWeek && leftLabel.x > firstWeek.x + 300, 'klassvyn ska visa två veckor sida vid sida')
+  const weekLabel = await page.getByText('Nuvarande vecka').first().boundingBox()
+  assert.ok(weekLabel && weekLabel.width > 0, 'klassvyn ska visa den aktuella veckan')
+  assert.ok(await page.locator('button[aria-label="Nästa vecka"]').count() > 0, 'klassvyn ska ha pilar för att bläddra veckor')
   const days = await page.evaluate(() => [...document.querySelectorAll('.lesson-heading')].map(h => h.textContent || '').join(' | '))
   // Extra moment som inte får plats i klassens schema visas på sin egen veckodag, så torsdag och fredag får vara med.
   for (const forbidden of ['Lördag', 'Söndag']) assert.ok(!days.includes(forbidden), 'klassen har inga ' + forbidden)

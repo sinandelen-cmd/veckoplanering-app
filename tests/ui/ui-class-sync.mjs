@@ -21,6 +21,17 @@ const weeksFor = (moments) => Array.from({ length: 21 }, (_, i) => {
 const makePlan = moments => ({ kind: 'arsplanering-v2', title: 'Synk-test', subject: 'Matematik', course: 'Synk-test kurs', schoolForm: 'Grundskola', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, lessonsPerWeek: 3, startDate: monday, weeksData: weeksFor(moments), classGroups: [{ name: '8A', startDate: monday, days: ['Måndag', 'Onsdag', 'Fredag'] }] })
 const rowFor = moments => ({ id: 'synk', user_id: '00000000-0000-4000-8000-000000000001', title: 'Synk-test kurs', subject: 'Matematik', school_year: 'Testår', content: JSON.stringify(makePlan(moments)), weeks: 21, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z' })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
+// Klassvyn visar en vecka i taget. Bläddra bakåt med "Föregående vecka" tills momentet "Bråk och decimaltal" syns.
+async function walkToMoment(page) {
+  const hasMoment = () => page.evaluate(() => [...document.querySelectorAll('input,textarea')].some(e => e.value === 'Bråk och decimaltal'))
+  for (let i = 0; i < 60 && !(await hasMoment()); i++) {
+    const back = page.locator('button[aria-label="Föregående vecka"]').first()
+    if (!(await back.isEnabled().catch(() => false))) break
+    await back.evaluate(e => e.click())
+    await page.waitForTimeout(150)
+  }
+  await page.waitForTimeout(300)
+}
 async function openClassWeek(moments, label) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 })
   const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept())
@@ -34,8 +45,7 @@ async function openClassWeek(moments, label) {
   await page.waitForSelector('.class-real-week-column', { timeout: 20000 })
   await page.locator('button', { hasText: /^8A$/ }).first().evaluate(e => e.click())
   await page.waitForTimeout(1500)
-  await page.locator('button', { hasText: 'Visa alla veckor' }).first().evaluate(e => e.click()).catch(() => {})
-  await page.waitForTimeout(800)
+  await walkToMoment(page)
   const text = await page.evaluate(() => [...document.querySelectorAll('textarea, input')].map(e => e.value).filter(Boolean).join(' | '))
   await page.locator('text=Vecka 35').first().scrollIntoViewIfNeeded().catch(() => {})
   await page.screenshot({ path: `/tmp/claude-0/s/129638195650/scratchpad/final/synk-${label}.png` })
@@ -59,8 +69,7 @@ async function editInClass() {
   await page.waitForSelector('.class-real-week-column', { timeout: 20000 })
   await page.locator('button', { hasText: /^8A$/ }).first().evaluate(e => e.click())
   await page.waitForTimeout(1500)
-  await page.locator('button', { hasText: 'Visa alla veckor' }).first().evaluate(e => e.click()).catch(() => {})
-  await page.waitForTimeout(800)
+  await walkToMoment(page)
   const idx = await page.evaluate(() => [...document.querySelectorAll('input,textarea')].findIndex(e => e.value === 'Bråk och decimaltal'))
   assert.ok(idx >= 0, 'momentet Bråk och decimaltal finns inte i klassvyn')
   await page.locator('input,textarea').nth(idx).fill('Bråk i klassen')

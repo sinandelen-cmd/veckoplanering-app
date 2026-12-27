@@ -74,10 +74,25 @@ const measureGrid = page => page.evaluate(() => {
 
 const p = await openPlan()
 // Grundplaneringen visar två veckor. Visa alla veckor för att nå lektionerna i hela planeringen.
+
+// Grundplaneringen visar en helvecka i taget. Bläddra fram (med "Nästa vecka") till veckan som innehåller texten.
+async function showWeekWith(page, startsWith) {
+  for (let i = 0; i < 80; i++) {
+    const found = await page.evaluate(s => [...document.querySelectorAll('#lararvy .lesson .topic-grid textarea')].some(t => t.value.startsWith(s)), startsWith)
+    if (found) return true
+    const next = page.locator('button[aria-label="Nästa vecka"]').first()
+    if (!(await next.isEnabled().catch(() => false))) return false
+    await next.evaluate(e => e.click())
+    await page.waitForTimeout(150)
+  }
+  return false
+}
+
 await p.page.locator('button', { hasText: 'Visa alla veckor' }).first().click().catch(() => {})
 await p.page.waitForTimeout(300)
 await scrollThroughPlan(p.page)
 // Märker ut momentraden med det långa momentet, så att testerna hittar rätt rad och lektion.
+await showWeekWith(p.page, 'Ekvationer med parenteser')
 await p.page.evaluate(() => { const g = [...document.querySelectorAll('#lararvy .lesson .topic-grid')].find(g => g.querySelector('.topic-name textarea')?.value.startsWith('Ekvationer med parenteser')); g?.setAttribute('data-test-long', '1') })
 const longLesson = () => p.page.locator('#lararvy .lesson').filter({ has: p.page.locator('[data-test-long]') }).first()
 // Klickar efter att knappen scrollats fram, så att sticky-rader inte stjäl klicket.
@@ -163,12 +178,10 @@ await check('inga knappar eller textrutor i momentkorten överlappar varandra', 
   assert.ok(overlaps.count > 50, 'för få element mättes: ' + overlaps.count)
   assert.equal(overlaps.n, 0, 'överlappande element: ' + overlaps.n)
 })
-await check('de två veckorna ligger bredvid varandra i tvåveckorsläget', async () => {
-  await p.page.locator('button:visible', { hasText: 'Dölj alla veckor' }).first().click({ timeout: 1500 }).catch(() => {})
-  await p.page.waitForTimeout(400)
-  const cards = await p.page.$$eval('#lararvy .class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }))
-  assert.equal(cards.length, 2, 'två veckor krävs, fick ' + cards.length)
-  assert.ok(Math.abs(cards[0].y - cards[1].y) < 3 && cards[1].x >= cards[0].x + cards[0].w - 2, 'veckorna ligger inte bredvid varandra')
+await check('en helvecka visas i taget, i full bredd', async () => {
+  const cards = await p.page.$$eval('#lararvy .class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect().width))
+  assert.equal(cards.length, 1, 'en vecka krävs, fick ' + cards.length)
+  assert.ok(cards[0] > 500, 'veckan är för smal: ' + Math.round(cards[0]) + ' px')
 })
 await check('inga sidfel under lektionsfälttesten', async () => {
   assert.deepEqual(p.errors.filter(e => !/favicon|Failed to load resource/.test(e)), [], 'fel i konsolen')
@@ -176,6 +189,7 @@ await check('inga sidfel under lektionsfälttesten', async () => {
 for (const [w, h] of [[1024, 768], [1920, 1000]]) {
   const q = await openPlan(w, h)
   await scrollThroughPlan(q.page)
+  await showWeekWith(q.page, 'Ekvationer med parenteser')
   await q.page.evaluate(() => { const g = [...document.querySelectorAll('#lararvy .lesson .topic-grid')].find(g => g.querySelector('.topic-name textarea')?.value.startsWith('Ekvationer med parenteser')); g?.setAttribute('data-test-long', '1') })
   await check(`Moment får ca 55–60 % av raden också vid ${w} px`, async () => {
     const m = await measureGrid(q.page)
@@ -191,6 +205,7 @@ await p.page.close()
 
 const mobile = await openPlan(390, 844)
 await check('mobil: ingen sidled-scroll och momentet ligger ovanför Sida/Uppgift', async () => {
+  await showWeekWith(mobile.page, 'Ekvationer med parenteser')
   const r = await mobile.page.evaluate(() => {
     const g = [...document.querySelectorAll('#lararvy .lesson .topic-grid')].find(g => g.querySelector('.topic-name textarea')?.value.startsWith('Ekvationer med parenteser'))
     const n = g.querySelector(':scope > .topic-name').getBoundingClientRect(), pg = g.querySelector('.topic-column.pages').getBoundingClientRect()

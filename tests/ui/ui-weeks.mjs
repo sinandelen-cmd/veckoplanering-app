@@ -61,23 +61,20 @@ async function openPlan(title, rows) {
 const columns = page => page.$$eval('.class-real-two-weeks-grid > .class-real-week-column', els => els.filter(e => e.getBoundingClientRect().width > 0).map(e => { const r = e.getBoundingClientRect(); return { wk: Number(e.getAttribute('data-week')), x: r.left, y: r.top, w: r.width } }))
 const weekNumbers = async page => (await columns(page)).map(c => c.wk)
 
-// 1. Två veckor sida vid sida, i kalenderordning, även när planen är sparad i omvänd ordning.
+// 1. En vecka i taget, även när planen är sparad i omvänd ordning. Grundplaneringen visar en helvecka i taget.
 {
   const { page, errors } = await openPlan('Veckotest omvand', [reversedRow, endsAtCurrentRow])
-  await check('två veckor visas sida vid sida i kalenderordning, även när planen är sparad i omvänd ordning', async () => {
+  await check('en vecka visas i taget, även när planen är sparad i omvänd ordning', async () => {
     const cols = await columns(page)
-    assert.equal(cols.length, 2, 'två veckor krävs, fick ' + cols.length)
-    assert.ok(Math.abs(cols[0].y - cols[1].y) < 3, 'veckorna ligger inte på samma rad')
-    assert.ok(cols[1].x >= cols[0].x + cols[0].w - 2, 'veckorna överlappar varandra')
-    assert.equal(cols[1].wk, cols[0].wk + 1, 'veckorna är inte i följd: ' + cols.map(c => c.wk).join(','))
+    assert.equal(cols.length, 1, 'en vecka krävs, fick ' + cols.length)
   })
-  await check('högerpilen flyttar fönstret två veckor framåt', async () => {
+  await check('högerpilen flyttar fram en vecka', async () => {
     const before = await weekNumbers(page)
     await page.locator('button[aria-label="Nästa vecka"]').first().click()
     await page.waitForTimeout(400)
     const after = await weekNumbers(page)
-    assert.equal(after.length, 2, 'två veckor efter pilen, fick ' + after.length)
-    assert.equal((after[0] - before[0] + 53) % 53, 2, 'fönstret flyttades inte två veckor: ' + before.join(',') + ' → ' + after.join(',')) // räknar över årsskiftet (52/53 → 1/2)
+    assert.equal(after.length, 1, 'en vecka efter pilen, fick ' + after.length)
+    assert.equal((after[0] - before[0] + 53) % 53, 1, 'veckan flyttades inte en vecka: ' + before.join(',') + ' → ' + after.join(',')) // räknar över årsskiftet (52/53 → 1/2)
   })
   await check('ändra veckans måndag flyttar veckan och alla senare veckor samma antal veckor', async () => {
     const dateInput = page.locator('.grund-week-date input').first()
@@ -89,7 +86,7 @@ const weekNumbers = async page => (await columns(page)).map(c => c.wk)
     await dateInput.fill(newValue)
     await page.waitForTimeout(500)
     const after = await weekNumbers(page)
-    assert.equal(await page.locator('.grund-week-date input').first().inputValue(), newValue, 'datumet ändrades inte')
+    assert.equal(await page.locator('.grund-week-date input').first().inputValue(), newValue, 'datumet ändrades inte: ' + oldValue + ' → fick ' + (await page.locator('.grund-week-date input').first().inputValue()) + ', veckor ' + before.join(',') + ' → ' + (await weekNumbers(page)).join(','))
     assert.equal((after[0] - before[0] + 53) % 53, 1, 'veckonumret flyttades inte en vecka: ' + before.join(',') + ' → ' + after.join(','))
     await dateInput.fill(oldValue)
     await page.waitForTimeout(500)
@@ -123,10 +120,10 @@ const weekNumbers = async page => (await columns(page)).map(c => c.wk)
   await page.close()
 }
 
-// 4. Visa alla veckor: en vecka i taget i en kolumn, alla 21 veckor, och det går att scrolla mellan dem.
+// 4. Alla veckor: en vecka i taget i en kolumn, och det går att scrolla mellan dem.
 {
   const { page, errors } = await openPlan('Veckotest omvand', [reversedRow])
-  await page.locator('button', { hasText: 'Visa alla veckor' }).first().click()
+  // Grundplaneringen visar alla veckor en vecka i taget som standard, så ingen knapp behöver klickas.
   await page.waitForTimeout(500)
   await check('Visa alla veckor visar en vecka i taget, och det finns ingen knapp som döljer klara veckor', async () => {
     const cols = await columns(page)
@@ -144,12 +141,6 @@ const weekNumbers = async page => (await columns(page)).map(c => c.wk)
     await page.waitForTimeout(200)
     const after = await page.evaluate(() => window.scrollY)
     assert.ok(after > before + 300, 'scrollen rörde sig för lite: ' + (after - before))
-  })
-  await check('Visa alla veckor: Dölj alla veckor återgår till två veckor sida vid sida', async () => {
-    await page.locator('button', { hasText: 'Dölj alla veckor' }).first().click()
-    await page.waitForTimeout(400)
-    const cols = await columns(page)
-    assert.equal(cols.length, 2, 'två veckor krävs, fick ' + cols.length)
   })
   await check('inga sidfel i Visa alla veckor', async () => { assert.deepEqual(errors, []) })
   await page.close()

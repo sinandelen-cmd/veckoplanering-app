@@ -1335,18 +1335,20 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftW
     const chapterName = weekChapterName(week)
     return <div className="class-real-week-column week-card" key={`${week.weekStart || week.weekNumber}-${index}`} data-week={number}>
       {withChapter && chapterName !== 'Utan kapitel' && <div className="teacher-chapter-sticky"><h3 className={`chapter-heading chapter-tone-${chapterTone(chapterName)}`}>{chapterName}</h3><ChapterWordList chapter={chapterName} words={wordsFor(chapterName)} /></div>}
-      <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Vecka ${shownText}`}</strong>
-      <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
-        <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
-        {onShiftWeeks && week.weekStart && <label className="grund-week-number">Veckonummer <input type="number" min="1" max="53" defaultValue={number} key={`${week.weekStart}-${number}`} aria-label={`Ändra veckonummer, nu vecka ${number}. Flyttar även senare veckor och klassens veckor`} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} onBlur={event => {
+      <div className="grund-week-numbers" style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <strong>{week.weekStart === currentStart ? 'Nuvarande vecka' : `Grund vecka ${grundWeekLabel(plan, week).main}`}</strong>
+        {onShiftWeeks && week.weekStart && <label className="grund-week-number">Klass vecka <input type="number" min="1" max="53" defaultValue={number} key={`${week.weekStart}-${number}`} aria-label={`Ändra veckonummer, nu vecka ${number}. Flyttar även senare veckor och klassens veckor`} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} onBlur={event => {
           const target = Number(event.target.value)
           if (!Number.isInteger(target) || target < 1 || target > 53 || target === number) { event.target.value = number; return }
           const delta = target - number
           const laterWeeks = (plan.weeksData || []).filter(item => item.weekStart && item.weekStart >= week.weekStart).length
           if (!window.confirm(`Flytta vecka ${number} till vecka ${target}? ${laterWeeks} veckor flyttas ${delta > 0 ? 'fram' : 'bak'} ${Math.abs(delta)} vecka/veckor, även klassens veckor.`)) { event.target.value = number; return }
-          onShiftWeeks(index, addWeeks(week.weekStart, delta))
+          onShiftWeeks(week.weekStart, addWeeks(week.weekStart, delta))
         }} /></label>}
-        {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(index, event.target.value)} /></label>}
+      </div>
+      <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
+        <button type="button" className="secondary" onClick={() => setExpandedWeek(String(week.weekStart || week.weekNumber))} aria-label={`Öppna hela vecka ${number}`}>Öppna hela veckan</button>
+        {onShiftWeeks && week.weekStart && <label className="grund-week-date">Veckans måndag <input type="date" value={week.weekStart} aria-label={`Veckans måndag, vecka ${number}. Flyttar även senare veckor`} onChange={event => event.target.value && onShiftWeeks(week.weekStart, event.target.value)} /></label>}
         <ScaledWeek fitHeight={!showAll}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {shownText}</h2><span>{week.chapter}</span></div>
           {/* Veckans text (till exempel importerad eller äldre planering) visas och redigeras här, så den inte försvinner i layouten. */}
@@ -1391,12 +1393,14 @@ function GrundWeekGrid({ items, showAll, plan, entryType, onUpdateWeek, onShiftW
   </>
 }
 
-function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWeeksData, onSave, busy, saveStatus }) {
+function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWeeksData, onSave, busy, saveStatus, classNames = [], onSelectClass }) {
   const [expanded, setExpanded] = useState(null)
   const [saving, setSaving] = useState(false)
   const [visibleWeekCount, setVisibleWeekCount] = useState(2)
   // Visa alla veckor: alla veckor med lektioner för klassen, en vecka i taget, som man scrollar igenom.
-  const [showAllClassWeeks, setShowAllClassWeeks] = useState(false)
+  // Klassvyn visar alltid en helvecka i taget. Pilarna bläddrar veckor och byter klass.
+  const [showAllClassWeeks] = useState(true)
+  const [oneWeekIndex, setOneWeekIndex] = useState(null)
   const [expandedFullWeek, setExpandedFullWeek] = useState(null)
   const [classWeekOffset, setClassWeekOffset] = useState(0)
   const classHistory = useRef({ past: [], future: [] })
@@ -1482,11 +1486,13 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   const currentStart = [monday.getFullYear(), String(monday.getMonth()+1).padStart(2,'0'), String(monday.getDate()).padStart(2,'0')].join('-')
   const allClassWeekStarts = [...new Set(scheduled.map(item => item.weekStart))].sort()
-  const weekStarts = showAllClassWeeks ? allClassWeekStarts : Array.from({length:visibleWeekCount},(_,i)=>{
-    const date=new Date(monday)
-    date.setDate(date.getDate()+7*(i-(visibleWeekCount===1?0:1)+classWeekOffset))
-    return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
-  })
+  const selectedWeekIndex = (() => {
+    if (!allClassWeekStarts.length) return -1
+    if (oneWeekIndex != null && oneWeekIndex < allClassWeekStarts.length) return oneWeekIndex
+    const firstFromToday = allClassWeekStarts.findIndex(start => start >= currentStart)
+    return firstFromToday >= 0 ? firstFromToday : allClassWeekStarts.length - 1
+  })()
+  const weekStarts = selectedWeekIndex >= 0 ? [allClassWeekStarts[selectedWeekIndex]] : []
   const weeks = weekStarts.map(start => {
     const source = (plan.weeksData || []).find(w => w.weekStart === start)
     const slots = scheduled.filter(item => item.weekStart === start)
@@ -1499,7 +1505,18 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   })
   if (!group) return null
   return <section className="class-real-two-weeks" aria-label={className+' – '+visibleWeekCount+' veckor'}>
-    <div className="class-real-two-weeks-header"><div className="class-week-count-controls" role="group" aria-label="Antal veckor att visa">{[2].map(n=><button key={n} type="button" className={!showAllClassWeeks&&visibleWeekCount===n?"active":""} aria-pressed={!showAllClassWeeks&&visibleWeekCount===n} onClick={()=>{setShowAllClassWeeks(false);setVisibleWeekCount(n)}}>{n} {n===1?"vecka":"veckor"}</button>)}<button type="button" className={showAllClassWeeks?"active":""} aria-pressed={showAllClassWeeks} onClick={()=>setShowAllClassWeeks(v=>!v)}>{showAllClassWeeks?'Visa två veckor':'Visa alla veckor'}</button></div></div>
+    <div className="class-real-two-weeks-header class-one-week-nav" role="group" aria-label="Bläddra veckor och klasser">
+      <div className="class-week-count-controls">
+        <button type="button" aria-label="Föregående vecka" disabled={selectedWeekIndex <= 0} onClick={()=>setOneWeekIndex(Math.max(0, selectedWeekIndex-1))}>◀ Föregående vecka</button>
+        <strong>{weekStarts[0] ? `Vecka ${calendarWeekNumber(weekStarts[0])}` : 'Ingen vecka'}</strong>
+        <button type="button" aria-label="Nästa vecka" disabled={selectedWeekIndex < 0 || selectedWeekIndex >= allClassWeekStarts.length-1} onClick={()=>setOneWeekIndex(Math.min(allClassWeekStarts.length-1, selectedWeekIndex+1))}>Nästa vecka ▶</button>
+      </div>
+      {classNames.length > 1 && onSelectClass && <div className="class-week-count-controls">
+        <button type="button" aria-label="Föregående klass" onClick={()=>{const i=classNames.indexOf(className); onSelectClass(classNames[(i-1+classNames.length)%classNames.length])}}>◀ Föregående klass</button>
+        <strong>{className}</strong>
+        <button type="button" aria-label="Nästa klass" onClick={()=>{const i=classNames.indexOf(className); onSelectClass(classNames[(i+1)%classNames.length])}}>Nästa klass ▶</button>
+      </div>}
+    </div>
     <div className={"class-real-two-weeks-grid"+(showAllClassWeeks?" class-real-stack":"")} style={{"--class-week-columns":showAllClassWeeks?1:visibleWeekCount}}>{weeks.map((week,_i)=><div className="class-real-week-column" key={week.weekStart}>
       <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering!=='kalender' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}{startsPlanning(week.weekStart) ? ' · Planeringen startar här' : ''}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
@@ -2274,11 +2291,13 @@ const addNewTeacherWeek = () => setPlan(p => {
     setStatus('Läsåret är bytt. Alla veckor och innehållet finns kvar, och datumen har flyttats till det nya läsåret.')
   }
 
-  function shiftWeeksFrom(index, newDate) {
+  // Tar emot veckans måndag (inte position i listan), så att rätt vecka flyttas även när bara en vecka visas.
+  function shiftWeeksFrom(weekStartOrIndex, newDate) {
     const newMonday = mondayOf(newDate + 'T12:00:00')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(newMonday || '')) return
     setPlan(previous => {
       const existing = displayWeeks(previous)
+      const index = typeof weekStartOrIndex === 'string' ? existing.findIndex(week => week.weekStart === weekStartOrIndex) : weekStartOrIndex
       const current = existing[index]
       if (!current?.weekStart || current.weekStart === newMonday) return previous
       const weeksMoved = Math.round((new Date(newMonday + 'T12:00:00') - new Date(current.weekStart + 'T12:00:00')) / (7 * 86400000))
@@ -3587,7 +3606,7 @@ const addNewTeacherWeek = () => setPlan(p => {
 
     
 
-    {selectedId && !calendarOpen && teacherTab === "arsplan" && editingClassView && <ClassTwoWeekCalendar plan={classSchedulePlan} className={editingClassView} onChangeClassGroups={groups=>setPlan(previous=>({...previous,classGroups:groups}))} onChangeWeeksData={weeksData=>setPlan(previous=>({...previous,weeksData}))} onSave={()=>save(false)} busy={busy} saveStatus={status} />}
+    {selectedId && !calendarOpen && teacherTab === "arsplan" && editingClassView && <ClassTwoWeekCalendar plan={classSchedulePlan} className={editingClassView} classNames={(classSchedulePlan.classGroups||[]).map(g=>g.name)} onSelectClass={setEditingClassView} onChangeClassGroups={groups=>setPlan(previous=>({...previous,classGroups:groups}))} onChangeWeeksData={weeksData=>setPlan(previous=>({...previous,weeksData}))} onSave={()=>save(false)} busy={busy} saveStatus={status} />}
     {selectedId && !calendarOpen && teacherTab === "arsplan" && !editingClassView && <div className="expanded-weeks-inline">
     
 <section className="card teacher-year-review">
@@ -3609,7 +3628,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         <div className="teacher-week-global-actions" role="group" aria-label="Visa och dölj veckor och deras innehåll">
         <button type="button" className="secondary teacher-add-week-button" disabled={busy || chronologicalTeacherWeeks.length >= 52 || chronologicalTeacherWeeks.length === 0} onClick={() => insertBlankWeekAfter(Math.max(...chronologicalTeacherWeeks.map(item => item.index)))}>＋ Lägg till vecka</button>
         {(showPastTeacherWeeks || focusedTeacherWeek) && <button type="button" className="teacher-all-content-toggle" aria-expanded={teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen)} title="Visa eller dölj innehållet i alla veckor utan att dölja veckorna" onClick={() => { const allOpen = teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen); setAllWeekContentsOpen(!allOpen); setWeekContentOverrides({}) }}><span aria-hidden="true">{teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen) ? "▴" : "▾"}</span> {teacherDisplayWeeks.every(({week,index}) => weekContentOverrides[week.weekStart || `${index}`] ?? allWeekContentsOpen) ? "Dölj allt innehåll" : "Visa allt innehåll"}</button>}
-        <button type="button" className="teacher-all-weeks-inline-toggle" aria-expanded={allWeeksMode} title={allWeeksMode ? "Dölj alla veckor och återgå till veckoväljaren" : "Visa alla veckor en vecka i taget"} onClick={() => { setFocusedTeacherLesson(null); setTeacherWeekOverview(false); setWeekContentOverrides({}); setAllWeeksMode(current => { if (!current) { const today = mondayOf(new Date()); const at = allWeekList.find(({week}) => week.weekStart && week.weekStart >= today) || allWeekList[0]; if (at) setAllWeekKey(at.week.weekStart || String(at.week.weekNumber)); setFocusedTeacherWeek(null) } else { setShowPastTeacherWeeks(false) } return !current }) }}><span aria-hidden="true">{allWeeksMode ? "✕" : "▦"}</span> {allWeeksMode ? "Dölj alla veckor" : "Visa alla veckor"}</button>
+        
         </div>
       </nav>
       {focusedTeacherWeek && createPortal(<div className="class-full-week-backdrop" role="presentation" style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(22,35,45,.45)',display:'flex',alignItems:'center',justifyContent:'center',padding:8}}>
@@ -3649,7 +3668,7 @@ const addNewTeacherWeek = () => setPlan(p => {
         </details>
 </details>}
       <div className={`teacher-months ${focusedTeacherWeek ? "teacher-months-focused" : ""} ${focusedTeacherWeek && teacherWeekOverview ? "teacher-months-overview-hidden" : ""} ${allWeeksMode && !focusedTeacherWeek ? "teacher-months-all-weeks" : ""} `}>
-        {!focusedTeacherWeek ? <GrundWeekGrid items={allWeeksMode ? (allWeekList[allWeekPosition] ? [allWeekList[allWeekPosition]] : []) : [...(showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)].sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || ''))} showAll={allWeeksMode || showPastTeacherWeeks} plan={plan} entryType={plan.entryType || 'lektion'} onUpdateWeek={updateWeek} onShiftWeeks={shiftWeeksFrom} onOpen={weekKey => setFocusedTeacherWeek(weekKey)} /> : Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
+        {!focusedTeacherWeek ? <GrundWeekGrid items={allWeeksMode ? (allWeekList[allWeekPosition] ? [allWeekList[allWeekPosition]] : []) : [...(showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)].sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || ''))} showAll={allWeeksMode || showPastTeacherWeeks} plan={plan} entryType={plan.entryType || 'lektion'} onUpdateWeek={updateWeek} onShiftWeeks={(weekStart, newDate) => { const newMonday = mondayOf(newDate + 'T12:00:00'); if (allWeeksMode && newMonday && /^\d{4}-\d{2}-\d{2}$/.test(newMonday)) setAllWeekKey(newMonday); shiftWeeksFrom(weekStart, newDate) }} onOpen={weekKey => setFocusedTeacherWeek(weekKey)} /> : Object.values((focusedTeacherWeek ? teacherDisplayWeeks.filter(item => String(item.week.weekStart || item.week.weekNumber) === focusedTeacherWeek) : (showPastTeacherWeeks ? teacherDisplayWeeks : defaultTeacherWindow)).slice().sort((a, b) => (a.week.weekStart || '').localeCompare(b.week.weekStart || '')).reduce((chapters, item) => {
           // I tvåveckorsvyn ligger de två veckorna i en och samma grid, även om de tillhör olika kapitel.
           // Annars hamnar den andra veckan under den första i stället för bredvid den.
           const chapterName = weekChapterName(item.week)
