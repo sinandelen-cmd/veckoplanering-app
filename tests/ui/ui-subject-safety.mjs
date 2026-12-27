@@ -18,7 +18,7 @@ const server = await createServer(config)
 await server.listen()
 const base = 'http://localhost:5220'
 const UID = '00000000-0000-4000-8000-000000000001'
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n').slice(0, 4).join(' | ').slice(0, 600)) } }
 

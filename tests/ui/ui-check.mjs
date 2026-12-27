@@ -20,7 +20,7 @@ const weeksData = plan0.weeksData.map((w, i) => { const d = new Date(monday); d.
 const plan = { kind: 'arsplanering-v2', ...plan0, weeksData }
 const row = { id: 'plan-1', user_id: '00000000-0000-4000-8000-000000000001', title: 'Fiktiv testplanering', subject: 'Testämne', school_year: 'Testår', content: JSON.stringify(plan), weeks: weeksData.length, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z', updated_at: '2026-08-20T08:00:00Z', class_name: null, start_date: null, week_start: null }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 const errors = []; const external = []
 page.on('pageerror', e => errors.push(e.message))

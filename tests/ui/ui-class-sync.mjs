@@ -20,7 +20,7 @@ const weeksFor = (moments) => Array.from({ length: 21 }, (_, i) => {
 })
 const makePlan = moments => ({ kind: 'arsplanering-v2', title: 'Synk-test', subject: 'Matematik', course: 'Synk-test kurs', schoolForm: 'Grundskola', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, lessonsPerWeek: 3, startDate: monday, weeksData: weeksFor(moments), classGroups: [{ name: '8A', startDate: monday, days: ['Måndag', 'Onsdag', 'Fredag'] }] })
 const rowFor = moments => ({ id: 'synk', user_id: '00000000-0000-4000-8000-000000000001', title: 'Synk-test kurs', subject: 'Matematik', school_year: 'Testår', content: JSON.stringify(makePlan(moments)), weeks: 21, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z' })
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 async function openClassWeek(moments, label) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 })
   const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept())

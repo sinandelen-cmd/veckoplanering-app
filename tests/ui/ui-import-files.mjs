@@ -31,7 +31,7 @@ const isoWeek = iso => { const d = new Date(iso + 'T00:00:00Z'); const day = (d.
 
 const FILES = ['fiktiv-plan.xlsx', 'fiktiv-plan.xls', 'fiktiv-plan.csv', 'fiktiv-plan.txt', 'fiktiv-plan.docx', 'fiktiv-plan.pdf']
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n')[0]) } }
 

@@ -34,7 +34,7 @@ const endsAtCurrentRow = planRow('slutar', allWeeks.slice(0, 11))
 // Plan C: vecka 48 lades till sist i den sparade listan.
 const appendedRow = planRow('tillagd', [...allWeeks.filter((_, i) => i !== 11), allWeeks[11]])
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n')[0]) } }
 

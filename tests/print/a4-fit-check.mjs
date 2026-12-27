@@ -15,7 +15,7 @@ const root = path.resolve(new URL('../../', import.meta.url).pathname)
 const server = await createServer({ root, logLevel: 'silent', server: { port: 5191, strictPort: true } })
 await server.listen()
 const base = 'http://localhost:5191'
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }).catch(() => chromium.launch())
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] }).catch(() => chromium.launch())
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'a4-fit-'))
 const results = []
 // Varje sida registrerar externa anrop. Alla icke-lokala anrop avbryts och räknas, så att inget kan nå produktionsdatabasen.

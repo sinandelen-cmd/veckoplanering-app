@@ -18,7 +18,7 @@ if (!anon || !service || !usersFile) { console.error('Saknar nycklar eller testk
 const users = JSON.parse(fs.readFileSync(usersFile, 'utf8'))
 const admin = createClient(sbUrl, service, { auth: { persistSession: false } })
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + String(e.message || e).split('\n').slice(0, 3).join(' | ').slice(0, 500)) } }
 

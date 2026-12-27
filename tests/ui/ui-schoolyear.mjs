@@ -23,7 +23,7 @@ const weeks = SCENARIOS['alla-21']().map((w, i) => {
 const plan = { kind: 'arsplanering-v2', title: 'Läsårstest', subject: 'Testämne', schoolYear: `${startYear}–${startYear + 1}`, entryType: 'lektion', studentColumns: 1, studentRows: 1, weeksData: weeks }
 const row = { id: 'lasar', user_id: '00000000-0000-4000-8000-000000000001', title: 'Läsårstest', subject: 'Testämne', school_year: plan.schoolYear, content: JSON.stringify(plan), weeks: weeks.length, published: false }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n')[0]) } }
 

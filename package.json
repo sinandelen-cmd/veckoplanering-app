@@ -34,7 +34,8 @@
     "test:ui:paste-sources": "node tests/ui/ui-paste-sources.mjs",
     "test:ui:import-files": "node tests/ui/ui-import-files.mjs",
     "test:ui:class-sync": "node tests/ui/ui-class-sync.mjs",
-    "test:schedule": "node tests/schedule-all-lessons.mjs"
+    "test:schedule": "node tests/schedule-all-lessons.mjs",
+    "test:all": "node tests/run-all.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
@@ -47,6 +48,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "playwright": "^1.63.0",
     "vite": "^8.3.0"
   }
 }

@@ -14,7 +14,7 @@ for (const u of [appUrl, sbUrl]) if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+/.t
 if (!usersFile) { console.error('Saknar REAL_TEST_USERS'); process.exit(2) }
 const users = JSON.parse(fs.readFileSync(usersFile, 'utf8'))
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const page = await (await browser.newContext()).newPage()
 const results = {}
 try {

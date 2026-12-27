@@ -53,7 +53,7 @@ if (process.env.PERF_LEGACY) {
 const { error: seedError } = await admin.from('veckoplanering').insert(seed)
 assert.equal(seedError, null, seedError?.message)
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await ctx.newPage()
 const errors = []
