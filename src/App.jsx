@@ -745,7 +745,7 @@ function sanitizeForStudents(plan) {
     lessonDisplay: ['dag-lektion', 'bara-dag', 'bara-lektion'].includes(plan?.lessonDisplay) ? plan.lessonDisplay : 'bara-lektion',
     themeId: String(plan?.themeId || ''),
     studentLayout: plan?.studentLayout === 'list' ? 'list' : 'grid',
-    grundWeekNumbering: plan?.grundWeekNumbering === 'loepande' ? 'loepande' : 'kalender',
+    grundWeekNumbering: plan?.grundWeekNumbering === 'kalender' ? 'kalender' : 'loepande',
     studentColumns: Math.max(1, Math.min(3, Number(plan?.studentColumns) || 3)),
     studentRows: Math.max(1, Math.min(6, Number(plan?.studentRows) || 2)),
     weeksData: sourceWeeks
@@ -1308,7 +1308,7 @@ function ScaledWeek({ children, fitHeight = false }) {
 // Grundens veckonummer: kalendervecka (standard) eller löpande 1, 2, 3 med kalendervecka i parentes.
 function grundWeekLabel(plan, week) {
   const cal = calendarWeekNumber(week.weekStart) ?? week.weekNumber
-  if (plan?.grundWeekNumbering !== 'loepande') return { main: cal, sub: null }
+  if (plan?.grundWeekNumbering === 'kalender') return { main: cal, sub: null }
   const index = (plan.weeksData || []).findIndex(item => item.weekStart === week.weekStart)
   return { main: index >= 0 ? index + 1 : cal, sub: cal }
 }
@@ -1501,9 +1501,10 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
   return <section className="class-real-two-weeks" aria-label={className+' – '+visibleWeekCount+' veckor'}>
     <div className="class-real-two-weeks-header"><div className="class-week-count-controls" role="group" aria-label="Antal veckor att visa">{[2].map(n=><button key={n} type="button" className={!showAllClassWeeks&&visibleWeekCount===n?"active":""} aria-pressed={!showAllClassWeeks&&visibleWeekCount===n} onClick={()=>{setShowAllClassWeeks(false);setVisibleWeekCount(n)}}>{n} {n===1?"vecka":"veckor"}</button>)}<button type="button" className={showAllClassWeeks?"active":""} aria-pressed={showAllClassWeeks} onClick={()=>setShowAllClassWeeks(v=>!v)}>{showAllClassWeeks?'Visa två veckor':'Visa alla veckor'}</button></div></div>
     <div className={"class-real-two-weeks-grid"+(showAllClassWeeks?" class-real-stack":"")} style={{"--class-week-columns":showAllClassWeeks?1:visibleWeekCount}}>{weeks.map((week,_i)=><div className="class-real-week-column" key={week.weekStart}>
-      <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering==='loepande' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}{startsPlanning(week.weekStart) ? ' · Planeringen startar här' : ''}</strong>
+      <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering!=='kalender' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}{startsPlanning(week.weekStart) ? ' · Planeringen startar här' : ''}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
         <button type="button" className="secondary" onClick={()=>setExpandedFullWeek(week.weekStart)} aria-label={`Öppna hela vecka ${calendarWeekNumber(week.weekStart)}`}>Öppna hela veckan</button>
+        <button type="button" className={startsPlanning(week.weekStart) ? "primary" : "secondary"} aria-pressed={startsPlanning(week.weekStart)} onClick={()=>onChangeClassGroups((plan.classGroups||[]).map(g=>g.name===className?{...g,startDate:week.weekStart}:g))} aria-label={`Starta planeringen för ${className} i vecka ${calendarWeekNumber(week.weekStart)}`}>{startsPlanning(week.weekStart) ? 'Planeringen startar här' : 'Starta planeringen här'}</button>
         <ScaledWeek fitHeight={!showAllClassWeeks}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {calendarWeekNumber(week.weekStart)}</h2><span>{week.chapter}</span></div>
           <LessonDetails week={week} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{writeClassChangesToGrund(week.weekStart,changes);scheduleClassAutoSave()}} />
@@ -1853,7 +1854,8 @@ function TeacherApp({ session, isAdmin = false, adminOpen = false, onToggleAdmin
   // Startläget är tvåveckorsvyn (två papper bredvid varandra). "Visa alla veckor" väljs av användaren.
   const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(false)
   // Visa alla veckor: en vecka i taget. Passerade veckor följer bara med när de väljs manuellt (Visa klara veckor).
-  const [allWeeksMode, setAllWeeksMode] = useState(false)
+  // Grundplaneringen visar en helvecka i taget som standard.
+  const [allWeeksMode, setAllWeeksMode] = useState(true)
   const [allWeekKey, setAllWeekKey] = useState(null)
   const [allWeekContentsOpen, setAllWeekContentsOpen] = useState(true)
   const [weekContentOverrides, setWeekContentOverrides] = useState({})
@@ -3767,7 +3769,7 @@ const addNewTeacherWeek = () => setPlan(p => {
           })
         }} /></label>
         <label>Första veckans nummer<input type="number" min="1" max="53" readOnly title="Beräknas automatiskt från startdatumet" value={calendarWeekNumber(plan.startDate) ?? plan.startWeek ?? 1} /></label>
-        <label>Veckonummer i grunden<select value={plan.grundWeekNumbering==='loepande'?'loepande':'kalender'} onChange={e => setPlan(p => ({ ...p, grundWeekNumbering: e.target.value }))}><option value="kalender">Kalendervecka (standard)</option><option value="loepande">Löpande 1, 2, 3 med kalendervecka</option></select></label>
+        <label>Veckonummer i grunden<select value={plan.grundWeekNumbering==='kalender'?'kalender':'loepande'} onChange={e => setPlan(p => ({ ...p, grundWeekNumbering: e.target.value }))}><option value="kalender">Kalendervecka (standard)</option><option value="loepande">Löpande 1, 2, 3 med kalendervecka</option></select></label>
         <label>Elevveckornas layout<select value={plan.studentLayout || 'grid'} onChange={e => setPlan(p => ({ ...p, studentLayout: e.target.value }))}><option value="grid">Kalendermatris</option><option value="list">Under varandra</option></select></label>
         {plan.studentLayout !== 'list' && <><label>Kolumner<input type="number" min="1" max="3" value={plan.studentColumns || 3} onChange={e => setPlan(p => ({ ...p, studentColumns: Math.max(1, Math.min(3, Number(e.target.value) || 1)), studentRows: Math.min(p.studentRows || 2, Math.floor(6 / Math.max(1, Math.min(3, Number(e.target.value) || 1)))) }))} /></label><label>Rader<input type="number" min="1" max={Math.floor(6 / (plan.studentColumns || 3))} value={Math.min(plan.studentRows || 2, Math.floor(6 / (plan.studentColumns || 3)))} onChange={e => setPlan(p => ({ ...p, studentRows: Math.max(1, Math.min(Math.floor(6 / (p.studentColumns || 3)), Number(e.target.value) || 1)) }))} /></label></>}
         <label>Visning för elever<select value={plan.lessonDisplay || 'bara-lektion'} onChange={e => setPlan(p => ({ ...p, lessonDisplay: e.target.value }))}><option value="dag-lektion">Dag + lektion</option><option value="bara-dag">Bara dag</option><option value="bara-lektion">Bara lektion</option></select></label>
