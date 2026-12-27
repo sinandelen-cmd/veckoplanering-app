@@ -1851,8 +1851,7 @@ function TeacherApp({ session, isAdmin = false, adminOpen = false, onToggleAdmin
   const [simpleSetup, setSimpleSetup] = useState(true)
   const [teacherTab, setTeacherTab] = useState("bibliotek")
   // Startläget är tvåveckorsvyn (två papper bredvid varandra). "Visa alla veckor" väljs av användaren.
-  // Grundplaneringen visar alltid alla veckor, även klara veckor.
-  const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(true)
+  const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(false)
   // Visa alla veckor: en vecka i taget. Passerade veckor följer bara med när de väljs manuellt (Visa klara veckor).
   const [allWeeksMode, setAllWeeksMode] = useState(false)
   const [allWeekKey, setAllWeekKey] = useState(null)
@@ -2131,7 +2130,8 @@ const addNewTeacherWeek = () => setPlan(p => {
   // Två veckor i taget. Pilarna flyttar två veckor. Vid udda antal visas sista veckan ensam, aldrig en tredje.
   const windowStart = Math.max(0, Math.min(teacherWindowStart ?? defaultWindowFirst, Math.max(0, chronologicalTeacherWeeks.length - 1)))
   const defaultTeacherWindow = chronologicalTeacherWeeks.slice(windowStart, windowStart + 2)
-  const allWeekList = showPastTeacherWeeks ? chronologicalTeacherWeeks : upcomingTeacherWeeks
+  // Visa alla veckor: alla veckor i planen, även klara veckor.
+  const allWeekList = chronologicalTeacherWeeks
   const allWeekPositionFound = allWeekList.findIndex(({week}) => (week.weekStart || String(week.weekNumber)) === allWeekKey)
   const allWeekPosition = allWeekPositionFound >= 0 ? allWeekPositionFound : 0
   // Tvåveckorsläget med bara en vecka kvar i planen: visa ett tydligt platshållarpapper i stället för en tom grå yta.
