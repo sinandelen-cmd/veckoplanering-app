@@ -1,4 +1,5 @@
 import React from 'react'
+import ClassEventsPanel from './ClassEventsPanel.jsx'
 import { DAYS, DAY_SHORT, iso, monday, describe, buildClassSchedule } from './classScheduleUtils.js'
 
 export default function ClassSchedules({ plan, onChange, publicSlug = "", editingClassView = "", setEditingClassView, onSelectClassPreview, onSetAllDisplayMode, allWeeksDisplayMode, weeksBusy }) {
@@ -158,6 +159,7 @@ export default function ClassSchedules({ plan, onChange, publicSlug = "", editin
           </div>}
         </div>)}
       </div>)}
+      <ClassEventsPanel weeks={plan.weeksData || []} classGroups={plan.classGroups || []} onChangeClassGroups={groups2 => onChange({ ...plan, classGroups: groups2 })} />
       {group.cancelledDates?.length > 0 && <div><h4>Inställda datum</h4>{group.cancelledDates.map(date=><div key={date}>{date} <button type="button" className="secondary" onClick={()=>updateGroup({cancelledDates:group.cancelledDates.filter(d=>d!==date)})}>Återställ</button></div>)}</div>}
       {(group.pendingMoments || []).length > 0 && <p role="status"><strong>Moment som väntar på fler lektioner:</strong> {group.pendingMoments.join('; ')}</p>}
       {group.overrides && Object.keys(group.overrides).length>0 && <p className="muted">Egna ändringar är sparade separat för {group.name}. Grundplaneringen och övriga klasser påverkas inte.</p>}
