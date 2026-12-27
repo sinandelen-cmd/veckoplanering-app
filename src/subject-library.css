@@ -471,3 +471,6 @@ body > .class-full-week-backdrop .lesson .topic-grid > .topic-column > .topic-fi
 body > .class-full-week-backdrop .lesson .topic-grid:has(.topic-links input) > .topic-name:has(textarea) > .topic-links { position: relative !important; top: auto !important; bottom: auto !important; left: auto !important; right: auto !important; width: auto !important; height: auto !important; margin: 6px 0 0 !important; }
 body > .class-full-week-backdrop .lesson .topic-grid:has(.topic-links input) > .topic-name:has(textarea) { padding-bottom: 34px !important; }
 body > .class-full-week-backdrop .lesson .topic-grid:has(.topic-links input) > .topic-column { padding-bottom: 34px !important; }
+
+#lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-name:has(textarea) > textarea, #lararvy .class-real-two-weeks-grid .lesson .topic-grid > .topic-column textarea { min-height: 30px !important; box-sizing: border-box !important; }
+body > .class-full-week-backdrop .lesson .topic-grid > .topic-name:has(textarea) > textarea, body > .class-full-week-backdrop .lesson .topic-grid > .topic-column textarea { min-height: 30px !important; box-sizing: border-box !important; }
