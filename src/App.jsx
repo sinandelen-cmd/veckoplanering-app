@@ -9,6 +9,7 @@ import './App.css'
 import Navigation from './Navigation.jsx'
 import ClassSchedules from './ClassSchedules.jsx'
 import { buildClassSchedule } from './classScheduleUtils.js'
+import ClassEventsPanel from './ClassEventsPanel.jsx'
 import { MUNICIPALITIES_BY_COUNTY } from './swedishMunicipalities.js'
 import { NATIONAL_EXAMS_2026_27 } from './nationalExams.js'
 import { withMomentSuggestions, expandUnits } from './momentSplit.js'
@@ -732,7 +733,7 @@ function sanitizeForStudents(plan) {
     subject: String(plan?.subject || ''),
     className: String(plan?.className || ''),
     startDate: String(plan?.startDate || ''),
-    classGroups: Array.isArray(plan?.classGroups) ? plan.classGroups.filter(g=>g && typeof g.name==='string').map(g=>({name:g.name.slice(0,80),startDate:String(g.startDate || plan.startDate || ''),days:Array.isArray(g.days)?g.days.filter(d=>['Måndag','Tisdag','Onsdag','Torsdag','Fredag'].includes(d)):[],extraSlots:Array.isArray(g.extraSlots)?g.extraSlots.filter(item=>item && /^\d{4}-\d{2}-\d{2}$/.test(item.date || '')).map(item=>({date:item.date})):[],cancelledDates:Array.isArray(g.cancelledDates)?g.cancelledDates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)):[],lessonTimes:g.lessonTimes && typeof g.lessonTimes==='object'?g.lessonTimes:{},overrides:g.overrides && typeof g.overrides==='object'?g.overrides:{}})) : [],
+    classGroups: Array.isArray(plan?.classGroups) ? plan.classGroups.filter(g=>g && typeof g.name==='string').map(g=>({name:g.name.slice(0,80),startDate:String(g.startDate || plan.startDate || ''),days:Array.isArray(g.days)?g.days.filter(d=>['Måndag','Tisdag','Onsdag','Torsdag','Fredag'].includes(d)):[],extraSlots:Array.isArray(g.extraSlots)?g.extraSlots.filter(item=>item && /^\d{4}-\d{2}-\d{2}$/.test(item.date || '')).map(item=>({date:item.date})):[],cancelledDates:Array.isArray(g.cancelledDates)?g.cancelledDates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)):[],lessonTimes:g.lessonTimes && typeof g.lessonTimes==='object'?g.lessonTimes:{},overrides:g.overrides && typeof g.overrides==='object'?g.overrides:{},events:Array.isArray(g.events)?g.events.filter(e=>e && ['Examination','Studiedag','Övningsuppgifter'].includes(e.type)).map(e=>({id:String(e.id||''),type:e.type,title:String(e.title||e.type).slice(0,120),...(e.before?{before:Number(e.before)}:{}),...(e.beforeEventId?{beforeEventId:String(e.beforeEventId)}:{})})):[]})) : [],
     schoolYear: String(plan?.schoolYear || ''),
     grade: String(plan?.grade || ''),
     schoolForm: String(plan?.schoolForm || ''),
@@ -1436,6 +1437,8 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
       if (onlyIndex !== null && i !== onlyIndex) return
       const slot = slots[i]
       if (!slot) return
+      // Händelser (examination, studiedag, övningsuppgifter) hör till klassen och skrivs inte till grunden.
+      if (slot.eventId) return
       // Ändringen skrivs till grundveckan som lektionen kommer från, även när den väntat på en senare vecka i klassen.
       const target = grundWeeks.find(week => week.weekStart === (slot.sourceWeekStart || weekStart))
       if (!target) return

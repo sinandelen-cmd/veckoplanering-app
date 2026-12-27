@@ -77,6 +77,33 @@ const cases = [
     assert.equal(second.sourceTopicIndex, 1)
     assert.equal(second.sourceLessonIndex, 0)
   }],
+  ['examination tar en lektionsplats: momenten efter skjuts en plats, inget moment missas', () => {
+    const tp = n => ({ name: n, pages: [], assignments: [], links: [] })
+    const weeksData = [0,1].map(i => { const d = new Date('2026-08-24T12:00:00'); d.setDate(d.getDate()+7*i); return { weekNumber: 35+i, weekStart: d.toISOString().slice(0,10), lessons: i === 0 ? [{name:'L1',day:'Måndag',topics:[tp('A')]},{name:'L2',day:'Tisdag',topics:[tp('B')]},{name:'L3',day:'Onsdag',topics:[tp('C')]}] : [] } })
+    const group = { name: 'T', startDate: '2026-08-17', days: ['Måndag'], events: [{ id: 'e1', type: 'Examination', title: 'Prov bråk', before: 2 }] }
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, group)
+    const names = slots.map(s => s.eventType ? 'EVENT:' + s.lesson.topics[0].name : s.lesson.topics[0].name)
+    assert.deepEqual(names, ['A', 'EVENT:Prov bråk', 'B', 'C'])
+    assert.equal(slots.filter(s => s.momentIndex > 0).length, 3)
+  }],
+  ['övningsuppgifter till prov läggs före provet', () => {
+    const tp = n => ({ name: n, pages: [], assignments: [], links: [] })
+    const weeksData = [{ weekNumber: 35, weekStart: '2026-08-24', lessons: [{name:'L1',day:'Måndag',topics:[tp('A')]},{name:'L2',day:'Tisdag',topics:[tp('B')]}] }]
+    const group = { name: 'T', startDate: '2026-08-17', days: ['Måndag', 'Tisdag'], events: [{ id: 'p', type: 'Examination', title: 'Prov', before: 2 }, { id: 'o', type: 'Övningsuppgifter', title: 'Övning', beforeEventId: 'p' }] }
+    const slots = buildClassSchedule({ startDate: '2026-08-17', weeksData }, group)
+    const names = slots.map(s => s.eventType ? s.lesson.topics[0].name : s.lesson.topics[0].name)
+    assert.deepEqual(names, ['A', 'Övning', 'Prov', 'B'])
+  }],
+  ['studiedag i en klass påverkar bara den klassen', () => {
+    const tp = n => ({ name: n, pages: [], assignments: [], links: [] })
+    const weeksData = [{ weekNumber: 35, weekStart: '2026-08-24', lessons: [{name:'L1',day:'Måndag',topics:[tp('A')]},{name:'L2',day:'Tisdag',topics:[tp('B')]}] }]
+    const plan = { startDate: '2026-08-17', weeksData }
+    const withEvent = buildClassSchedule(plan, { name: 'X', startDate: '2026-08-17', days: ['Måndag','Tisdag'], events: [{ id: 's', type: 'Studiedag', title: 'Studiedag', before: 1 }] })
+    const without = buildClassSchedule(plan, { name: 'Y', startDate: '2026-08-17', days: ['Måndag','Tisdag'] })
+    assert.equal(withEvent.filter(s => s.eventType).length, 1)
+    assert.equal(without.filter(s => s.eventType).length, 0)
+    assert.deepEqual(without.map(s => s.lesson.topics[0].name), ['A', 'B'])
+  }],
 ]
 let ok = 0
 for (const [name, fn] of cases) { try { fn(); ok++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '::', e.message.split('\n')[0]) } }
