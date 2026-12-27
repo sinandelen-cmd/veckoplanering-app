@@ -1851,7 +1851,8 @@ function TeacherApp({ session, isAdmin = false, adminOpen = false, onToggleAdmin
   const [simpleSetup, setSimpleSetup] = useState(true)
   const [teacherTab, setTeacherTab] = useState("bibliotek")
   // Startläget är tvåveckorsvyn (två papper bredvid varandra). "Visa alla veckor" väljs av användaren.
-  const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(false)
+  // Grundplaneringen visar alltid alla veckor, även klara veckor.
+  const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(true)
   // Visa alla veckor: en vecka i taget. Passerade veckor följer bara med när de väljs manuellt (Visa klara veckor).
   const [allWeeksMode, setAllWeeksMode] = useState(false)
   const [allWeekKey, setAllWeekKey] = useState(null)
@@ -3594,10 +3595,6 @@ const addNewTeacherWeek = () => setPlan(p => {
         </div>
       </div>
       {/* Aktuellt kapitel visas inte längre som fastklistrad rubrik. Kapitelrubriken ligger kvar i sitt kapitel. */}
-      {!focusedTeacherWeek && pastTeacherWeeks.length > 0 && <div className="teacher-past-weeks-banner">
-        <div className="teacher-past-weeks-banner-copy"><strong>✓ Klara veckor</strong><span>{showPastTeacherWeeks ? `${pastTeacherWeeks.length} klara veckor visas med sitt sparade innehåll` : `${pastTeacherWeeks.length} passerade veckor är dolda`}</span></div>
-        <button type="button" className="teacher-past-weeks-toggle" aria-expanded={showPastTeacherWeeks} onClick={() => setShowPastTeacherWeeks(value => !value)}>{showPastTeacherWeeks ? 'Dölj klara veckor' : `Visa ${pastTeacherWeeks.length} klara veckor`}</button>
-      </div>}
       <nav className="teacher-week-navigation" aria-label="Navigera mellan veckor">
 
         
