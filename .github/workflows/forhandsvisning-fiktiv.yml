@@ -1,0 +1,21 @@
+name: Förhandsvisning med fiktiv data (ej produktion)
+# Manuell körning. Bygget använder tests/preview/vite.preview.config.mjs, som byter ut Supabase mot en fiktiv klient.
+# Ingen produktionsdatabas nås. Deployen går till en egen Pages-branch (preview-layout), inte till main.
+on:
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx vite build --config tests/preview/vite.preview.config.mjs
+      - name: Publicera till förhandsvisningsbranchen
+        run: npx --yes wrangler@4 pages deploy dist-preview --project-name=minplanering --branch=preview-layout --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 1117b3ec07a0dd6de08ca8ccb477f269
