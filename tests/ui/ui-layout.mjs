@@ -177,6 +177,8 @@ await eleven.close()
 // Utskrift: samma kolumner som tidigare, inga klippta rutor eller tomma rutor.
 const print = await openTeacher(1366, 900)
 await check('utskrift: kolumnerna är oförändrade och inget klipps', async () => {
+  // Utskriftsdialogen ska inte öppnas i testet. afterprint tar bort utskriftssidorna direkt, så vi ersätter window.print.
+  await print.page.evaluate(() => { window.print = () => {} })
   await print.page.locator('button[aria-label="Skriv ut"]').first().click()
   await print.page.waitForSelector('.teacher-print-host .student-print-page', { state: 'attached', timeout: 60000 })
   await print.page.waitForTimeout(1000)
