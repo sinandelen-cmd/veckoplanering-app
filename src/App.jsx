@@ -1504,6 +1504,7 @@ function ClassTwoWeekCalendar({ plan, className, onChangeClassGroups, onChangeWe
       <strong>{week.weekStart===currentStart?'Nuvarande vecka':`Vecka ${calendarWeekNumber(week.weekStart)}`}{plan.grundWeekNumbering==='loepande' && momentRange(week.weekStart) ? ` · ${momentRange(week.weekStart)}` : ''}{startsPlanning(week.weekStart) ? ' · Planeringen startar här' : ''}</strong>
       <div className="class-week-fast-preview" style={{background:'#fff',border:'1px solid #d2dce8',borderRadius:12,padding:14,display:'flex',flexDirection:'column',gap:10,minHeight:190}}>
         <button type="button" className="secondary" onClick={()=>setExpandedFullWeek(week.weekStart)} aria-label={`Öppna hela vecka ${calendarWeekNumber(week.weekStart)}`}>Öppna hela veckan</button>
+        <button type="button" className={startsPlanning(week.weekStart) ? "primary" : "secondary"} aria-pressed={startsPlanning(week.weekStart)} onClick={()=>onChangeClassGroups((plan.classGroups||[]).map(g=>g.name===className?{...g,startDate:week.weekStart}:g))} aria-label={`Starta planeringen för ${className} i vecka ${calendarWeekNumber(week.weekStart)}`}>{startsPlanning(week.weekStart) ? 'Planeringen startar här' : 'Starta planeringen här'}</button>
         <ScaledWeek fitHeight={!showAllClassWeeks}><article className="calendar-inline-week" style={{backgroundColor:weekColor(week.weekStart)}}>
           <div className="calendar-inline-week-heading"><h2>Vecka {calendarWeekNumber(week.weekStart)}</h2><span>{week.chapter}</span></div>
           <LessonDetails week={week} entryType={plan.entryType||'lektion'} onUndo={undoClassLesson} onRedo={redoClassLesson} canUndo={classHistory.current.past.length>0} canRedo={classHistory.current.future.length>0} onChange={changes=>{writeClassChangesToGrund(week.weekStart,changes);scheduleClassAutoSave()}} />
@@ -1853,7 +1854,8 @@ function TeacherApp({ session, isAdmin = false, adminOpen = false, onToggleAdmin
   // Startläget är tvåveckorsvyn (två papper bredvid varandra). "Visa alla veckor" väljs av användaren.
   const [showPastTeacherWeeks, setShowPastTeacherWeeks] = useState(false)
   // Visa alla veckor: en vecka i taget. Passerade veckor följer bara med när de väljs manuellt (Visa klara veckor).
-  const [allWeeksMode, setAllWeeksMode] = useState(false)
+  // Grundplaneringen visar en helvecka i taget som standard.
+  const [allWeeksMode, setAllWeeksMode] = useState(true)
   const [allWeekKey, setAllWeekKey] = useState(null)
   const [allWeekContentsOpen, setAllWeekContentsOpen] = useState(true)
   const [weekContentOverrides, setWeekContentOverrides] = useState({})

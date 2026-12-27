@@ -55,6 +55,9 @@ async function openPlan(width = 1366, height = 900) {
   await tap('Testämne').catch(() => {})
   await tap('Lektionsfält fält')
   await page.waitForSelector('.week-card', { timeout: 20000 })
+  // Grundplaneringen visar en helvecka i taget som standard. Dessa tester gäller tvåveckorsläget, så vi växlar tillbaka.
+  await page.locator('button.teacher-all-weeks-inline-toggle[aria-expanded="true"]').first().evaluate(e => e.click()).catch(() => {})
+  await page.waitForTimeout(300)
   await page.waitForTimeout(400)
   return { page, errors }
 }
