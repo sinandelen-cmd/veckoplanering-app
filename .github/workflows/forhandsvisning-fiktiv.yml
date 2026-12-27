@@ -1,8 +1,10 @@
 name: Förhandsvisning med fiktiv data (ej produktion)
-# Manuell körning. Bygget använder tests/preview/vite.preview.config.mjs, som byter ut Supabase mot en fiktiv klient.
+# Körs vid push till feature-branchen eller manuellt. Bygget använder tests/preview/vite.preview.config.mjs, som byter ut Supabase mot en fiktiv klient.
 # Ingen produktionsdatabas nås. Deployen går till en egen Pages-branch (preview-layout), inte till main.
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/planering-tradvy]
 jobs:
   preview:
     runs-on: ubuntu-latest
