@@ -56,7 +56,7 @@ const before = await weekSnapshot()
 assert.equal(before.veckor, 21, 'startläget har inte 21 veckor')
 assert.equal(before.markörer, 21)
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const page = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))

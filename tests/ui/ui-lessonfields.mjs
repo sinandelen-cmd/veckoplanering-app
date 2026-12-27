@@ -36,7 +36,7 @@ const planRow = (id, weeksData) => {
   const plan = { kind: 'arsplanering-v2', title: 'Lektionsfält ' + id, subject: 'Testämne', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, weeksData }
   return { id, user_id: '00000000-0000-4000-8000-000000000001', title: 'Lektionsfält ' + id, subject: 'Testämne', school_year: 'Testår', content: JSON.stringify(plan), weeks: weeksData.length, published: false, public_slug: null, created_at: '2026-08-20T08:00:00Z', updated_at: '2026-08-20T08:00:00Z' }
 }
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n').filter(l => l.trim() && !/^\s*\S*\[22m|Call log/.test(l)).slice(0, 3).join(' | ').slice(0, 500)) } }
 
@@ -241,11 +241,25 @@ await check('efter godkänd uppdelning och "Använd import" får momenten egna f
   await imp.page.locator('.import-preview button', { hasText: 'Använd import' }).first().evaluate(e => e.click())
   await imp.page.waitForSelector('#lararvy .lesson', { timeout: 10000 })
   // Kursen har 21 veckor och importen fyller bara de första. Veckorna renderas lazt, så vi går igenom hela planeringen först.
-  // Klara veckor visas dolda bakom en knapp. Vi öppnar dem så att importerade moment syns.
-  for (const b of await imp.page.locator('button:visible', { hasText: 'klara veckor' }).all()) await b.evaluate(e => e.click()).catch(() => {})
+  // Knappen "Visa alla veckor" är nu vägen till klara veckor (ingen separat dölj-knapp).
+  await imp.page.locator('button.teacher-all-weeks-inline-toggle:visible').first().evaluate(e => e.click()).catch(() => {})
   await imp.page.waitForTimeout(300)
-  await scrollThroughPlan(imp.page)
-  const names = await imp.page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].map(t => t.value))
+  // I "Visa alla veckor" syns en vecka i taget, så vi bläddrar igenom alla veckor och samlar momenten.
+  const collected = new Set()
+  // Gå bakåt till första veckan först, eftersom "Visa alla veckor" börjar vid aktuell vecka.
+  for (let i = 0; i < 60; i++) {
+    const prev = imp.page.locator('button[aria-label="Föregående vecka"]').first()
+    if (!(await prev.count()) || await prev.isDisabled()) break
+    await prev.evaluate(e => e.click()); await imp.page.waitForTimeout(150)
+  }
+  for (let i = 0; i < 60; i++) {
+    await scrollThroughPlan(imp.page)
+    for (const n of await imp.page.evaluate(() => [...document.querySelectorAll('#lararvy textarea[aria-label="Momentets namn"]')].map(t => t.value))) collected.add(n)
+    const next = imp.page.locator('button[aria-label="Nästa vecka"]').first()
+    if (!(await next.count()) || await next.isDisabled()) break
+    await next.evaluate(e => e.click()); await imp.page.waitForTimeout(150)
+  }
+  const names = [...collected]
   for (const title of ['Ekvationens lika-tecken', 'Lösa enkla ekvationer', 'Ekvationer med multiplikation']) assert.ok(names.some(n => n.startsWith(title)), 'moment saknas i redigeraren: ' + title)
   const scrolled = await imp.page.evaluate(() => [...document.querySelectorAll('#lararvy .topic-grid textarea')].filter(t => t.scrollHeight - t.clientHeight > 2).length)
   assert.equal(scrolled, 0, 'textrutor med klippt text: ' + scrolled)

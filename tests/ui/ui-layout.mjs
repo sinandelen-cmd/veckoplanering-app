@@ -49,7 +49,7 @@ const planRow = {
   content: JSON.stringify({ kind: 'arsplanering-v2', title: 'Layouttest', subject: 'Matematik', schoolYear: 'Testår', entryType: 'lektion', studentColumns: 1, studentRows: 1, weeksData, classGroups: [{ name: '8A', days: ['Måndag', 'Onsdag'], startDate: '2026-01-01' }, { name: '8B', days: ['Tisdag', 'Torsdag'], startDate: '2026-01-01' }] }),
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n')[0].slice(0, 300)) } }
 
@@ -177,6 +177,8 @@ await eleven.close()
 // Utskrift: samma kolumner som tidigare, inga klippta rutor eller tomma rutor.
 const print = await openTeacher(1366, 900)
 await check('utskrift: kolumnerna är oförändrade och inget klipps', async () => {
+  // Utskriftsdialogen ska inte öppnas i testet. afterprint tar bort utskriftssidorna direkt, så vi ersätter window.print.
+  await print.page.evaluate(() => { window.print = () => {} })
   await print.page.locator('button[aria-label="Skriv ut"]').first().click()
   await print.page.waitForSelector('.teacher-print-host .student-print-page', { state: 'attached', timeout: 60000 })
   await print.page.waitForTimeout(1000)

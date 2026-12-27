@@ -34,7 +34,7 @@ const endsAtCurrentRow = planRow('slutar', allWeeks.slice(0, 11))
 // Plan C: vecka 48 lades till sist i den sparade listan.
 const appendedRow = planRow('tillagd', [...allWeeks.filter((_, i) => i !== 11), allWeeks[11]])
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = []
 const check = async (name, fn) => { try { await fn(); results.push(true); console.log('PASS ' + name) } catch (e) { results.push(false); console.log('FAIL ' + name + ' :: ' + e.message.split('\n')[0]) } }
 
@@ -125,16 +125,11 @@ const weekNumbers = async page => (await columns(page)).map(c => c.wk)
   const { page, errors } = await openPlan('Veckotest omvand', [reversedRow])
   await page.locator('button', { hasText: 'Visa alla veckor' }).first().click()
   await page.waitForTimeout(500)
-  await check('Visa alla veckor visar en vecka i taget, och klara veckor visas inte förrän de väljs', async () => {
+  await check('Visa alla veckor visar en vecka i taget, och det finns ingen knapp som döljer klara veckor', async () => {
     const cols = await columns(page)
     assert.equal(cols.length, 1, 'exakt en vecka ska visas, fick ' + cols.length)
-    const toggle = page.locator('button:visible', { hasText: /klara veckor/ }).first()
-    if (await toggle.count()) {
-      await toggle.click()
-      await page.waitForTimeout(300)
-      const after = await columns(page)
-      assert.equal(after.length, 1, 'även med klara veckor ska en vecka i taget visas, fick ' + after.length)
-    }
+    const hide = await page.locator('button:visible', { hasText: /Dölj klara veckor/ }).count()
+    assert.equal(hide, 0, 'knappen Dölj klara veckor ska inte finnas')
   })
   await check('Visa alla veckor: en vecka är i full bredd och läsbar', async () => {
     const cols = await columns(page)

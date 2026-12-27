@@ -26,7 +26,7 @@ const rows = async () => (await admin.from('veckoplanering').select('id,title,su
 const parsed = r => JSON.parse(r.content)
 await admin.from('veckoplanering').delete().like('title', 'STRUCT%')
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] })
 const results = {}
 const errors = []
 const login = async page => {

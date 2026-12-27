@@ -2130,7 +2130,8 @@ const addNewTeacherWeek = () => setPlan(p => {
   // Två veckor i taget. Pilarna flyttar två veckor. Vid udda antal visas sista veckan ensam, aldrig en tredje.
   const windowStart = Math.max(0, Math.min(teacherWindowStart ?? defaultWindowFirst, Math.max(0, chronologicalTeacherWeeks.length - 1)))
   const defaultTeacherWindow = chronologicalTeacherWeeks.slice(windowStart, windowStart + 2)
-  const allWeekList = showPastTeacherWeeks ? chronologicalTeacherWeeks : upcomingTeacherWeeks
+  // Visa alla veckor: alla veckor i planen, även klara veckor.
+  const allWeekList = chronologicalTeacherWeeks
   const allWeekPositionFound = allWeekList.findIndex(({week}) => (week.weekStart || String(week.weekNumber)) === allWeekKey)
   const allWeekPosition = allWeekPositionFound >= 0 ? allWeekPositionFound : 0
   // Tvåveckorsläget med bara en vecka kvar i planen: visa ett tydligt platshållarpapper i stället för en tom grå yta.
@@ -3594,10 +3595,6 @@ const addNewTeacherWeek = () => setPlan(p => {
         </div>
       </div>
       {/* Aktuellt kapitel visas inte längre som fastklistrad rubrik. Kapitelrubriken ligger kvar i sitt kapitel. */}
-      {!focusedTeacherWeek && pastTeacherWeeks.length > 0 && <div className="teacher-past-weeks-banner">
-        <div className="teacher-past-weeks-banner-copy"><strong>✓ Klara veckor</strong><span>{showPastTeacherWeeks ? `${pastTeacherWeeks.length} klara veckor visas med sitt sparade innehåll` : `${pastTeacherWeeks.length} passerade veckor är dolda`}</span></div>
-        <button type="button" className="teacher-past-weeks-toggle" aria-expanded={showPastTeacherWeeks} onClick={() => setShowPastTeacherWeeks(value => !value)}>{showPastTeacherWeeks ? 'Dölj klara veckor' : `Visa ${pastTeacherWeeks.length} klara veckor`}</button>
-      </div>}
       <nav className="teacher-week-navigation" aria-label="Navigera mellan veckor">
 
         

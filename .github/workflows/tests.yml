@@ -1,0 +1,32 @@
+name: Automatiska tester
+# Körs vid varje push och pull request. Använder fiktiv data i en isolerad testmiljö.
+# Inga test här anropar produktionsdatabasen (test:real* ingår inte).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Installera pdfinfo för utskriftstestet
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Kör hela testsviten
+        run: npm run test:all
+      - name: Spara skärmbilder och loggar vid fel
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testrapporter
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
